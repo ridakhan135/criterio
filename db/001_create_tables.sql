@@ -20,7 +20,10 @@ create table if not exists companies (
 -- ============================================================
 -- 2. jobs
 -- ============================================================
-create type job_status as enum ('open', 'closed');
+do $$ begin
+  create type job_status as enum ('open', 'closed');
+exception when duplicate_object then null;
+end $$;
 
 create table if not exists jobs (
   id          uuid primary key default gen_random_uuid(),
@@ -34,9 +37,12 @@ create table if not exists jobs (
 -- ============================================================
 -- 3. candidates
 -- ============================================================
-create type candidate_stage as enum (
-  'applied', 'screen', 'interview', 'final', 'offer', 'rejected'
-);
+do $$ begin
+  create type candidate_stage as enum (
+    'applied', 'screen', 'interview', 'final', 'offer', 'rejected'
+  );
+exception when duplicate_object then null;
+end $$;
 
 create table if not exists candidates (
   id           uuid primary key default gen_random_uuid(),
@@ -104,7 +110,10 @@ create table if not exists interview_slots (
 -- ============================================================
 -- 8. emails_sent
 -- ============================================================
-create type email_type as enum ('rejection', 'nudge', 'update', 'confirmation');
+do $$ begin
+  create type email_type as enum ('rejection', 'nudge', 'update', 'confirmation');
+exception when duplicate_object then null;
+end $$;
 
 create table if not exists emails_sent (
   id            uuid primary key default gen_random_uuid(),
@@ -121,12 +130,14 @@ create table if not exists emails_sent (
 
 -- companies: owner only
 alter table companies enable row level security;
+drop policy if exists "companies: owner read/write" on companies;
 create policy "companies: owner read/write"
   on companies for all
   using (auth.uid() = user_id);
 
 -- jobs: company owner only
 alter table jobs enable row level security;
+drop policy if exists "jobs: company owner read/write" on jobs;
 create policy "jobs: company owner read/write"
   on jobs for all
   using (
@@ -137,6 +148,7 @@ create policy "jobs: company owner read/write"
 
 -- candidates: company owner of parent job
 alter table candidates enable row level security;
+drop policy if exists "candidates: company owner read/write" on candidates;
 create policy "candidates: company owner read/write"
   on candidates for all
   using (
@@ -149,6 +161,7 @@ create policy "candidates: company owner read/write"
 
 -- pipeline_events: same scope as candidates
 alter table pipeline_events enable row level security;
+drop policy if exists "pipeline_events: company owner read/write" on pipeline_events;
 create policy "pipeline_events: company owner read/write"
   on pipeline_events for all
   using (
@@ -162,6 +175,7 @@ create policy "pipeline_events: company owner read/write"
 
 -- ai_audit_log: append-only enforced + company read
 alter table ai_audit_log enable row level security;
+drop policy if exists "ai_audit_log: company owner read" on ai_audit_log;
 create policy "ai_audit_log: company owner read"
   on ai_audit_log for select
   using (
@@ -179,11 +193,13 @@ values ('cvs', 'cvs', false)
 on conflict (id) do nothing;
 
 -- Allow authenticated users (service role) to upload CVs
+drop policy if exists "cvs: service role upload" on storage.objects;
 create policy "cvs: service role upload"
   on storage.objects for insert
   with check (bucket_id = 'cvs');
 
 -- Allow company owners to read CVs for their candidates
+drop policy if exists "cvs: company owner read" on storage.objects;
 create policy "cvs: company owner read"
   on storage.objects for select
   using (bucket_id = 'cvs');

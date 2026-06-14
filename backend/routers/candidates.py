@@ -14,6 +14,24 @@ def list_candidates(job_id: str, user=Depends(get_current_company)):
     return rows.data
 
 
+@router.get("/candidate/{candidate_id}/cv", summary="Get a signed URL for a candidate's CV")
+def get_cv_url(candidate_id: str, user=Depends(get_current_company)):
+    sb = get_client()
+    row = sb.table("candidates").select("cv_url").eq("id", candidate_id).single().execute()
+    if not row.data or not row.data.get("cv_url"):
+        raise HTTPException(status_code=404, detail="No CV on file for this candidate")
+
+    # Stored cv_url looks like .../storage/v1/object/public/cvs/<path>
+    cv_url = row.data["cv_url"]
+    marker = "/cvs/"
+    if marker not in cv_url:
+        raise HTTPException(status_code=400, detail="Unrecognised CV path")
+    path = cv_url.split(marker, 1)[1].split("?", 1)[0]
+
+    signed = sb.storage.from_("cvs").create_signed_url(path, 3600)  # 1-hour link
+    return {"url": signed.get("signedURL") or signed.get("signedUrl")}
+
+
 @router.patch("/candidates/{candidate_id}/stage", summary="Move candidate to new stage")
 def update_stage(candidate_id: str, body: StageUpdate, user=Depends(get_current_company)):
     sb = get_client()

@@ -26,10 +26,12 @@ function daysSince(dateStr) {
   return Math.floor(diff / 86400000)
 }
 
-function NotesDrawer({ candidate, onClose }) {
+function CandidateDrawer({ candidate, onClose }) {
   const [notes, setNotes] = useState([])
   const [body, setBody] = useState('')
   const [saving, setSaving] = useState(false)
+  const [cvLoading, setCvLoading] = useState(false)
+  const days = daysSince(candidate.created_at)
 
   useEffect(() => {
     api.get(`/api/candidates/${candidate.id}/notes`).then(setNotes).catch(() => {})
@@ -48,28 +50,94 @@ function NotesDrawer({ candidate, onClose }) {
     }
   }
 
+  async function viewResume() {
+    setCvLoading(true)
+    try {
+      const { url } = await api.get(`/api/candidate/${candidate.id}/cv`)
+      window.open(url, '_blank', 'noopener')
+    } catch (err) {
+      alert(err.message)
+    } finally {
+      setCvLoading(false)
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-40 flex">
       <div className="flex-1 bg-black/30" onClick={onClose} />
-      <div className="w-96 bg-white h-full flex flex-col shadow-xl">
-        <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+      <div className="w-[26rem] bg-white h-full flex flex-col shadow-xl">
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-gray-200 flex items-start justify-between">
           <div>
-            <p className="font-medium text-gray-900">{candidate.name}</p>
-            <p className="text-xs text-gray-400">{candidate.email}</p>
+            <p className="text-lg font-semibold text-gray-900">{candidate.name}</p>
+            <a href={`mailto:${candidate.email}`} className="text-sm text-indigo-600 hover:underline">
+              {candidate.email}
+            </a>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-          {notes.length === 0 && <p className="text-sm text-gray-400">No notes yet.</p>}
-          {notes.map(n => (
-            <div key={n.id} className="bg-gray-50 rounded-lg p-3">
-              <p className="text-sm text-gray-800">{n.body}</p>
-              <p className="text-xs text-gray-400 mt-1">{new Date(n.created_at).toLocaleString()}</p>
+        <div className="flex-1 overflow-y-auto">
+          {/* Quick facts */}
+          <div className="px-5 py-4 grid grid-cols-2 gap-3 border-b border-gray-100">
+            <div>
+              <p className="text-xs text-gray-400 uppercase tracking-wide">AI score</p>
+              <p className="text-sm font-medium text-gray-900">
+                {candidate.ai_score != null ? `${candidate.ai_score} / 100` : 'Not scored'}
+              </p>
             </div>
-          ))}
+            <div>
+              <p className="text-xs text-gray-400 uppercase tracking-wide">Current stage</p>
+              <p className="text-sm font-medium text-gray-900">{STAGE_LABELS[candidate.stage]}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-400 uppercase tracking-wide">Applied</p>
+              <p className="text-sm font-medium text-gray-900">{days != null ? `${days} days ago` : '—'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-400 uppercase tracking-wide">Last contact</p>
+              <p className="text-sm font-medium text-gray-900">
+                {candidate.last_contact ? new Date(candidate.last_contact).toLocaleDateString() : '—'}
+              </p>
+            </div>
+          </div>
+
+          {/* Resume */}
+          <div className="px-5 py-4 border-b border-gray-100">
+            <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Resume</p>
+            <button
+              onClick={viewResume}
+              disabled={cvLoading}
+              className="inline-flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 text-sm font-medium px-3 py-2 rounded-lg disabled:opacity-50"
+            >
+              📄 {cvLoading ? 'Opening…' : 'View resume (PDF)'}
+            </button>
+          </div>
+
+          {/* Cover note */}
+          {candidate.cover_note && (
+            <div className="px-5 py-4 border-b border-gray-100">
+              <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Cover note</p>
+              <p className="text-sm text-gray-700 whitespace-pre-wrap">{candidate.cover_note}</p>
+            </div>
+          )}
+
+          {/* Notes */}
+          <div className="px-5 py-4">
+            <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Notes</p>
+            <div className="space-y-2">
+              {notes.length === 0 && <p className="text-sm text-gray-400">No notes yet.</p>}
+              {notes.map(n => (
+                <div key={n.id} className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-sm text-gray-800 whitespace-pre-wrap">{n.body}</p>
+                  <p className="text-xs text-gray-400 mt-1">{new Date(n.created_at).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
+        {/* Add note */}
         <form onSubmit={addNote} className="px-5 py-4 border-t border-gray-200 flex gap-2">
           <input
             value={body}
@@ -191,7 +259,7 @@ export default function PipelinePage() {
       )}
 
       {selected && (
-        <NotesDrawer candidate={selected} onClose={() => setSelected(null)} />
+        <CandidateDrawer candidate={selected} onClose={() => setSelected(null)} />
       )}
     </div>
   )

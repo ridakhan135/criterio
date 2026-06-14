@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { signup } from '../auth'
+import { signupAndLogin } from '../auth'
 
 export default function SignupPage() {
   const nav = useNavigate()
@@ -15,8 +15,12 @@ export default function SignupPage() {
     setError('')
     setLoading(true)
     try {
-      await signup(email, password)
-      setDone(true)
+      const loggedIn = await signupAndLogin(email, password)
+      if (loggedIn) {
+        nav('/jobs')          // email confirmation off — straight in
+      } else {
+        setDone(true)         // confirmation required — show check-email screen
+      }
     } catch (err) {
       setError(err.message)
     } finally {
@@ -43,8 +47,7 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-        <h1 className="text-2xl font-semibold text-gray-900 mb-1">Create your account</h1>
-        <p className="text-sm text-gray-500 mb-6">Free to get started — no credit card needed</p>
+        <h1 className="text-2xl font-semibold text-gray-900 mb-6">Create your account</h1>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

@@ -19,7 +19,11 @@ async function request(method, path, body) {
       localStorage.removeItem('criterio_user')
       window.location.href = '/login'
     }
-    throw new Error(err.detail || 'Request failed')
+    // FastAPI 422s return detail as an array of validation errors
+    const detail = Array.isArray(err.detail)
+      ? err.detail.map(e => e.msg).join(', ')
+      : err.detail
+    throw new Error(detail || 'Request failed')
   }
 
   return res.json()

@@ -2,8 +2,9 @@
 Company auth routes — signup and login via Supabase Auth.
 All routes under /api/company/auth/*
 """
-from fastapi import APIRouter, HTTPException, Response, Cookie
-from pydantic import BaseModel, EmailStr
+import os
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel
 from services.supabase_client import get_client
 
 router = APIRouter()
@@ -13,7 +14,7 @@ COOKIE_MAX_AGE = 60 * 60 * 24 * 7  # 7 days in seconds
 
 
 class AuthCredentials(BaseModel):
-    email: EmailStr
+    email: str
     password: str
 
 
@@ -25,7 +26,11 @@ def company_signup(body: AuthCredentials):
         res = sb.auth.sign_up({"email": body.email, "password": body.password})
         if res.user is None:
             raise HTTPException(status_code=400, detail="Signup failed — check email/password")
-        return {"message": "Account created. Check your email to confirm.", "user_id": res.user.id}
+
+        # Create the company profile row tied to this auth user
+        sb.table("companies").insert({"user_id": res.user.id}).execute()
+
+        return {"message": "Account created.", "user_id": res.user.id}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -46,11 +51,12 @@ def company_login(body: AuthCredentials, response: Response):
         token = res.session.access_token
 
         # Set httpOnly cookie — JS cannot read this, prevents XSS token theft
+        is_prod = os.getenv("RAILWAY_ENVIRONMENT") is not None
         response.set_cookie(
             key=COOKIE_NAME,
             value=token,
             httponly=True,
-            secure=True,        # HTTPS only in production
+            secure=is_prod,     # HTTPS only in production; False in local dev
             samesite="lax",
             max_age=COOKIE_MAX_AGE,
         )

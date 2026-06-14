@@ -8,10 +8,12 @@ router = APIRouter()
 
 def _company_id_for_user(user_id: str) -> str:
     sb = get_client()
-    row = sb.table("companies").select("id").eq("user_id", user_id).single().execute()
-    if not row.data:
-        raise HTTPException(status_code=404, detail="Company profile not found — complete signup first")
-    return row.data["id"]
+    row = sb.table("companies").select("id").eq("user_id", user_id).execute()
+    if row.data:
+        return row.data[0]["id"]
+    # Auto-create the company profile if it doesn't exist yet
+    created = sb.table("companies").insert({"user_id": user_id}).execute()
+    return created.data[0]["id"]
 
 
 @router.post("/jobs", summary="Create a job")

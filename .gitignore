@@ -18,3 +18,6 @@ frontend/.env
 # IDE
 .vscode/
 .idea/
+
+# Personal files — never commit
+Downloads/

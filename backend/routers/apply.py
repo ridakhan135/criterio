@@ -12,6 +12,23 @@ router = APIRouter()
 MAX_CV_BYTES = 5 * 1024 * 1024   # 5 MB
 
 
+@router.get("/status", summary="Public: look up application status by email")
+def status_lookup(email: str):
+    """
+    Candidate-facing status check — no auth (simple email lookup for MVP).
+    Returns each application's stage, last update, and job title.
+    """
+    sb = get_client()
+    rows = (
+        sb.table("candidates")
+        .select("id, stage, last_contact, created_at, jobs(title)")
+        .eq("email", email)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return rows.data
+
+
 @router.post("/{job_id}", summary="Submit job application")
 async def apply(
     job_id: str,

@@ -10,6 +10,18 @@ export async function signup(email, password) {
   return api.post('/api/company/auth/signup', { email, password })
 }
 
+// Sign up then immediately log in (works when email confirmation is OFF).
+// Returns true if auto-login succeeded, false if confirmation is required.
+export async function signupAndLogin(email, password) {
+  await signup(email, password)
+  try {
+    await login(email, password)
+    return true
+  } catch {
+    return false  // email confirmation is on — user must confirm first
+  }
+}
+
 export async function logout() {
   await api.post('/api/company/auth/logout', {}).catch(() => {})
   localStorage.removeItem('criterio_user')

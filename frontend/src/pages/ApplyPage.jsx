@@ -27,7 +27,7 @@ export default function ApplyPage() {
       form.append('cover_note', coverNote)
       form.append('cv', cv)
 
-      const res = await fetch(`${API}/apply/${jobId}`, { method: 'POST', body: form })
+      const res = await fetch(`${API}/api/apply/${jobId}`, { method: 'POST', body: form })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
         throw new Error(err.detail || 'Submission failed')
@@ -46,10 +46,16 @@ export default function ApplyPage() {
         <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-gray-200 p-8 text-center">
           <div className="text-4xl mb-4">✅</div>
           <h2 className="text-xl font-semibold text-gray-900 mb-2">Application received!</h2>
-          <p className="text-sm text-gray-500">
-            We emailed you a confirmation. You can track your application status at any time
-            using the link in that email.
+          <p className="text-sm text-gray-500 mb-6">
+            Thanks for applying. You can track your application status at any time —
+            we'll send a secure sign-in link to your email.
           </p>
+          <a
+            href="/status"
+            className="inline-block bg-indigo-600 text-white rounded-lg px-5 py-2.5 text-sm font-medium hover:bg-indigo-700 transition-colors"
+          >
+            Track my application →
+          </a>
         </div>
       </div>
     )
