@@ -21,3 +21,11 @@ frontend/.env
 
 # Personal files — never commit
 Downloads/
+
+# Build / tooling caches
+.vite/
+.claude/
+
+# Generated ML artifacts (rebuilt via `python -m ml.train`)
+backend/ml/model.joblib
+backend/ml/metrics.json

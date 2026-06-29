@@ -2,6 +2,235 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { logout, getUser } from '../auth'
+import Logo from '../components/Logo'
+import {
+  IconClose,
+  IconArrowRight,
+  IconSparkles,
+  IconDoc,
+  IconInbox,
+  IconSpinner,
+} from '../components/Icons'
+import { toast } from '../components/Toast'
+
+const Spin = () => <IconSpinner className="w-4 h-4 animate-spin" />
+
+function fmtDate(d) {
+  if (!d) return '—'
+  return new Date(d).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+function StatusBadge({ status }) {
+  const open = status === 'open'
+  return (
+    <span
+      className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${
+        open ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'
+      }`}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full ${open ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+      {status}
+    </span>
+  )
+}
+
+function JobModal({ job, onClose, onSaved, onShortlist, onPipeline }) {
+  const [editing, setEditing] = useState(false)
+  const [title, setTitle] = useState(job.title)
+  const [description, setDescription] = useState(job.description)
+  const [status, setStatus] = useState(job.status)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+
+  async function save(e) {
+    e.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      const updated = await api.patch(`/api/company/jobs/${job.id}`, { title, description, status })
+      onSaved(updated)
+      setEditing(false)
+      toast.success('Job updated')
+    } catch (err) {
+      setError(err.message)
+      toast.error(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function toggleStatus() {
+    const next = job.status === 'open' ? 'closed' : 'open'
+    setSaving(true)
+    setError('')
+    try {
+      const updated = await api.patch(`/api/company/jobs/${job.id}`, { status: next })
+      onSaved(updated)
+      setStatus(next)
+      toast.success(next === 'open' ? 'Job reopened' : 'Job closed')
+    } catch (err) {
+      setError(err.message)
+      toast.error(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function copyLink() {
+    navigator.clipboard.writeText(`${window.location.origin}/apply/${job.id}`)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-[#1e293b]/40 animate-overlay" onClick={onClose} />
+      <div className="relative surface w-full max-w-2xl max-h-[88vh] flex flex-col animate-pop">
+        {/* header */}
+        <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-4 border-b border-[#e2e8f0]">
+          <div className="min-w-0">
+            {editing ? (
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="field w-full px-3 py-2 text-base font-semibold"
+              />
+            ) : (
+              <h2 className="text-xl font-semibold text-[#1e293b] leading-snug">{job.title}</h2>
+            )}
+            <div className="flex items-center gap-3 mt-2 text-sm text-slate-500 flex-wrap">
+              <StatusBadge status={status} />
+              <span>Posted {fmtDate(job.created_at)}</span>
+              <span className="text-slate-300">·</span>
+              <span>
+                <span className="font-semibold text-[#1e293b]">{job.applicant_count ?? 0}</span>{' '}
+                applicants
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#1e293b] hover:bg-slate-100 cursor-pointer transition-colors"
+          >
+            <IconClose className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          {error && (
+            <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-4">{error}</p>
+          )}
+          {editing ? (
+            <form id="job-edit" onSubmit={save} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-[#334155] mb-1.5">Status</label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  className="field px-3 py-2 text-sm cursor-pointer"
+                >
+                  <option value="open">Open</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-[#334155] mb-1.5">
+                  Job description
+                </label>
+                <textarea
+                  required
+                  rows={12}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="field w-full px-3.5 py-2.5 text-sm resize-none"
+                />
+              </div>
+            </form>
+          ) : (
+            <>
+              <button
+                onClick={copyLink}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-[#2563eb] cursor-pointer transition-colors mb-4"
+              >
+                <IconDoc className="w-3.5 h-3.5" /> {copied ? 'Copied!' : 'Copy public apply link'}
+              </button>
+              <p className="text-sm text-[#334155] whitespace-pre-wrap leading-relaxed">
+                {job.description}
+              </p>
+            </>
+          )}
+        </div>
+
+        {/* footer */}
+        <div className="flex items-center gap-2 px-6 py-4 border-t border-[#e2e8f0] flex-wrap">
+          {editing ? (
+            <>
+              <button
+                form="job-edit"
+                type="submit"
+                disabled={saving}
+                className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+              >
+                {saving ? (
+                  <>
+                    <Spin /> Saving…
+                  </>
+                ) : (
+                  'Save changes'
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setEditing(false)
+                  setTitle(job.title)
+                  setDescription(job.description)
+                  setStatus(job.status)
+                }}
+                className="btn-secondary px-4 py-2 text-sm"
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => setEditing(true)} className="btn-secondary px-4 py-2 text-sm">
+                Edit job
+              </button>
+              <button
+                onClick={toggleStatus}
+                disabled={saving}
+                className="btn-secondary px-4 py-2 text-sm disabled:opacity-50"
+              >
+                {job.status === 'open' ? 'Close job' : 'Reopen job'}
+              </button>
+              <div className="ml-auto flex gap-2">
+                <button
+                  onClick={() => onShortlist(job.id)}
+                  className="btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
+                >
+                  <IconSparkles className="w-4 h-4 text-[#f97316]" /> Shortlist
+                </button>
+                <button
+                  onClick={() => onPipeline(job.id)}
+                  className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
+                >
+                  Pipeline <IconArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function JobsPage() {
   const nav = useNavigate()
@@ -13,9 +242,11 @@ export default function JobsPage() {
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [selected, setSelected] = useState(null)
 
   useEffect(() => {
-    api.get('/api/company/jobs')
+    api
+      .get('/api/company/jobs')
       .then(setJobs)
       .catch(() => setError('Failed to load jobs'))
       .finally(() => setLoading(false))
@@ -26,76 +257,95 @@ export default function JobsPage() {
     setSaving(true)
     try {
       const job = await api.post('/api/company/jobs', { title, description, status: 'open' })
-      setJobs(prev => [job, ...prev])
+      setJobs((prev) => [job, ...prev])
       setTitle('')
       setDescription('')
       setShowForm(false)
+      toast.success('Job created')
     } catch (err) {
-      setError(err.message)
+      toast.error(err.message)
     } finally {
       setSaving(false)
     }
   }
 
+  function onSaved(updated) {
+    setJobs((prev) => prev.map((j) => (j.id === updated.id ? { ...j, ...updated } : j)))
+    setSelected((prev) => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev))
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Nav */}
-      <nav className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-        <span className="text-lg font-semibold text-indigo-600">Criterio</span>
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-gray-500">{user?.email}</span>
-          <button onClick={logout} className="text-sm text-gray-500 hover:text-gray-900">Sign out</button>
+    <div className="min-h-screen">
+      <nav className="sticky top-0 z-20 nav-bar px-6 py-3 flex items-center justify-between">
+        <Logo />
+        <div className="flex items-center gap-3">
+          <button onClick={() => nav('/fairness')} className="btn-secondary text-sm px-3 py-1.5">
+            AI fairness
+          </button>
+          <span className="text-sm text-slate-500 hidden sm:inline">{user?.email}</span>
+          <button onClick={logout} className="btn-secondary text-sm px-3 py-1.5">
+            Sign out
+          </button>
         </div>
       </nav>
 
-      <div className="max-w-4xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-semibold text-gray-900">Jobs</h1>
-          <button
-            onClick={() => setShowForm(true)}
-            className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
-          >
+      <div className="max-w-5xl mx-auto px-6 py-10">
+        <div className="flex items-end justify-between mb-8 gap-4 flex-wrap">
+          <div>
+            <h1 className="display text-3xl text-[#1e293b]">Jobs</h1>
+            <p className="text-base text-slate-500 mt-1.5">
+              Post roles, screen with AI, and move people through your pipeline.
+            </p>
+          </div>
+          <button onClick={() => setShowForm(true)} className="btn-primary px-4 py-2.5 text-sm">
             + New job
           </button>
         </div>
 
-        {/* Create form */}
         {showForm && (
-          <form onSubmit={createJob} className="bg-white border border-gray-200 rounded-xl p-6 mb-6 space-y-4">
-            <h2 className="font-medium text-gray-900">New job listing</h2>
+          <form onSubmit={createJob} className="surface p-6 mb-8 space-y-4">
+            <h2 className="text-base font-semibold text-[#1e293b]">New job listing</h2>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+              <label className="block text-sm font-medium text-[#334155] mb-1.5">Title</label>
               <input
                 required
                 value={title}
-                onChange={e => setTitle(e.target.value)}
+                onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Senior Product Designer"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="field w-full px-3.5 py-2.5 text-sm"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Job description</label>
+              <label className="block text-sm font-medium text-[#334155] mb-1.5">
+                Job description
+              </label>
               <textarea
                 required
                 rows={6}
                 value={description}
-                onChange={e => setDescription(e.target.value)}
+                onChange={(e) => setDescription(e.target.value)}
                 placeholder="Paste the full job description here…"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                className="field w-full px-3.5 py-2.5 text-sm resize-none"
               />
             </div>
             <div className="flex gap-3">
               <button
                 type="submit"
                 disabled={saving}
-                className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+                className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm disabled:opacity-50"
               >
-                {saving ? 'Saving…' : 'Create job'}
+                {saving ? (
+                  <>
+                    <Spin /> Saving…
+                  </>
+                ) : (
+                  'Create job'
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100"
+                className="btn-secondary px-4 py-2.5 text-sm"
               >
                 Cancel
               </button>
@@ -103,65 +353,82 @@ export default function JobsPage() {
           </form>
         )}
 
-        {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
+        {error && (
+          <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-4">{error}</p>
+        )}
 
-        {/* Jobs table */}
         {loading ? (
-          <p className="text-sm text-gray-400">Loading…</p>
+          <p className="text-sm text-slate-500">Loading…</p>
         ) : jobs.length === 0 ? (
-          <div className="text-center py-16 text-gray-400">
-            <p className="text-lg">No jobs yet</p>
-            <p className="text-sm mt-1">Create your first job listing to get started</p>
+          <div className="surface text-center py-20">
+            <IconInbox className="w-9 h-9 text-slate-300 mx-auto mb-3" />
+            <p className="text-base font-semibold text-[#1e293b]">No jobs yet</p>
+            <p className="text-sm text-slate-500 mt-1">
+              Create your first job listing to get started
+            </p>
+            <button
+              onClick={() => setShowForm(true)}
+              className="btn-primary px-4 py-2 text-sm mt-4"
+            >
+              + New job
+            </button>
           </div>
         ) : (
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 text-left">
-                  <th className="px-4 py-3 font-medium text-gray-600">Role</th>
-                  <th className="px-4 py-3 font-medium text-gray-600">Applicants</th>
-                  <th className="px-4 py-3 font-medium text-gray-600">Status</th>
-                  <th className="px-4 py-3 font-medium text-gray-600">Apply link</th>
-                  <th className="px-4 py-3"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map(job => (
-                  <tr key={job.id} className="border-b border-gray-50 hover:bg-gray-50">
-                    <td className="px-4 py-3 font-medium text-gray-900">{job.title}</td>
-                    <td className="px-4 py-3 text-gray-600">{job.applicant_count ?? 0}</td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        job.status === 'open'
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-gray-100 text-gray-500'
-                      }`}>
-                        {job.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={() => navigator.clipboard.writeText(`${window.location.origin}/apply/${job.id}`)}
-                        className="text-indigo-600 hover:underline text-xs"
-                      >
-                        Copy link
-                      </button>
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={() => nav(`/jobs/${job.id}/pipeline`)}
-                        className="text-gray-600 hover:text-indigo-600 text-xs font-medium"
-                      >
-                        View pipeline →
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid sm:grid-cols-2 gap-4 stagger">
+            {jobs.map((job) => (
+              <div key={job.id} className="surface lift p-5 flex flex-col">
+                <button
+                  onClick={() => setSelected(job)}
+                  className="text-left flex items-start justify-between gap-3 mb-4 group cursor-pointer"
+                >
+                  <h3 className="text-base font-semibold text-[#1e293b] leading-snug group-hover:text-[#2563eb] transition-colors">
+                    {job.title}
+                  </h3>
+                  <StatusBadge status={job.status} />
+                </button>
+
+                <div className="flex items-center gap-3 mb-6 text-sm text-slate-500">
+                  <span>
+                    <span className="font-semibold text-[#1e293b]">{job.applicant_count ?? 0}</span>{' '}
+                    applicants
+                  </span>
+                  <button
+                    onClick={() => setSelected(job)}
+                    className="text-xs font-medium text-slate-500 hover:text-[#2563eb] cursor-pointer transition-colors"
+                  >
+                    View details
+                  </button>
+                </div>
+
+                <div className="mt-auto flex gap-2">
+                  <button
+                    onClick={() => nav(`/jobs/${job.id}/shortlist`)}
+                    className="btn-secondary inline-flex items-center justify-center gap-1.5 flex-1 text-sm py-2.5"
+                  >
+                    <IconSparkles className="w-4 h-4 text-[#f97316]" /> Shortlist
+                  </button>
+                  <button
+                    onClick={() => nav(`/jobs/${job.id}/pipeline`)}
+                    className="btn-primary inline-flex items-center justify-center gap-1.5 flex-1 text-sm py-2.5"
+                  >
+                    Pipeline <IconArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
+
+      {selected && (
+        <JobModal
+          job={selected}
+          onClose={() => setSelected(null)}
+          onSaved={onSaved}
+          onShortlist={(id) => nav(`/jobs/${id}/shortlist`)}
+          onPipeline={(id) => nav(`/jobs/${id}/pipeline`)}
+        />
+      )}
     </div>
   )
 }

@@ -2,7 +2,10 @@ import { api } from './api'
 
 export async function login(email, password) {
   const data = await api.post('/api/company/auth/login', { email, password })
-  localStorage.setItem('criterio_user', JSON.stringify({ user_id: data.user_id, email: data.email }))
+  localStorage.setItem(
+    'criterio_user',
+    JSON.stringify({ user_id: data.user_id, email: data.email })
+  )
   return data
 }
 
@@ -18,7 +21,7 @@ export async function signupAndLogin(email, password) {
     await login(email, password)
     return true
   } catch {
-    return false  // email confirmation is on — user must confirm first
+    return false // email confirmation is on — user must confirm first
   }
 }
 
