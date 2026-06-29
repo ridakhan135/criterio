@@ -108,6 +108,18 @@ create table if not exists interview_slots (
 );
 
 -- ============================================================
+-- 7b. notes  (manager notes on a candidate)
+-- ============================================================
+create table if not exists notes (
+  id            uuid primary key default gen_random_uuid(),
+  candidate_id  uuid not null references candidates(id) on delete cascade,
+  author_id     uuid references auth.users(id),
+  body          text not null,
+  is_feedback   boolean not null default false,  -- true = feedback used for AI emails; default note is recruiter-only
+  created_at    timestamptz not null default now()
+);
+
+-- ============================================================
 -- 8. emails_sent
 -- ============================================================
 do $$ begin
@@ -164,6 +176,20 @@ alter table pipeline_events enable row level security;
 drop policy if exists "pipeline_events: company owner read/write" on pipeline_events;
 create policy "pipeline_events: company owner read/write"
   on pipeline_events for all
+  using (
+    candidate_id in (
+      select ca.id from candidates ca
+      join jobs j on j.id = ca.job_id
+      join companies c on c.id = j.company_id
+      where c.user_id = auth.uid()
+    )
+  );
+
+-- notes: company owner of the candidate's parent job
+alter table notes enable row level security;
+drop policy if exists "notes: company owner read/write" on notes;
+create policy "notes: company owner read/write"
+  on notes for all
   using (
     candidate_id in (
       select ca.id from candidates ca

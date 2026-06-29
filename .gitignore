@@ -21,3 +21,7 @@ frontend/.env
 
 # Personal files — never commit
 Downloads/
+
+# Build / tooling caches
+.vite/
+.claude/

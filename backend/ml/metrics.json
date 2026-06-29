@@ -1,0 +1,30 @@
+{
+  "target": "P(offer) \u2014 offer=1, rejected=0",
+  "trained_at": "2026-06-28T09:44:31.759963+00:00",
+  "features": [
+    "ai_score",
+    "match_pct",
+    "has_cv",
+    "cover_note_len",
+    "years_experience",
+    "seniority_rank",
+    "skill_count"
+  ],
+  "n_total": 401,
+  "n_real": 1,
+  "n_synthetic": 400,
+  "positives": 137,
+  "using_synthetic": true,
+  "roc_auc": 0.7615,
+  "accuracy": 0.703,
+  "coefficients": {
+    "ai_score": 0.9088,
+    "match_pct": 0.3472,
+    "has_cv": 0.1646,
+    "cover_note_len": 0.1809,
+    "years_experience": 0.4245,
+    "seniority_rank": 0.1896,
+    "skill_count": 0.1158
+  },
+  "model": "LogisticRegression (balanced) + median-impute + standard-scale"
+}

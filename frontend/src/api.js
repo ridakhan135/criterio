@@ -1,6 +1,8 @@
 const BASE = import.meta.env.VITE_API_URL || ''
 
-async function request(method, path, body) {
+const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+
+async function attempt(method, path, body) {
   const isForm = body instanceof FormData
   const headers = {
     ...(!isForm && body ? { 'Content-Type': 'application/json' } : {}),
@@ -23,10 +25,28 @@ async function request(method, path, body) {
     const detail = Array.isArray(err.detail)
       ? err.detail.map(e => e.msg).join(', ')
       : err.detail
-    throw new Error(detail || 'Request failed')
+    const e = new Error(detail || 'Request failed')
+    e.status = res.status
+    throw e
   }
 
   return res.json()
+}
+
+async function request(method, path, body) {
+  // GET is idempotent — retry a couple of times on transient failures
+  // (network blip or 5xx) to ride out the shared backend client's occasional
+  // pool errors under concurrent load. Mutations are never retried.
+  const retries = method === 'GET' ? 2 : 0
+  for (let i = 0; ; i++) {
+    try {
+      return await attempt(method, path, body)
+    } catch (err) {
+      const transient = err.status === undefined || err.status >= 500
+      if (i >= retries || !transient) throw err
+      await sleep(200 * (i + 1))
+    }
+  }
 }
 
 export const api = {

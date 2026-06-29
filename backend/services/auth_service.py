@@ -10,7 +10,7 @@ Supports both cookie (browser) and Bearer header (curl / Postman).
 from fastapi import HTTPException, status, Request, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from typing import Optional
-from services.supabase_client import get_client
+from services.supabase_client import get_auth_client
 
 COOKIE_NAME = "criterio_token"
 
@@ -32,7 +32,9 @@ def get_current_company(
             detail="Not authenticated — log in first",
         )
 
-    sb = get_client()
+    # Use an isolated auth client so verifying the user's token never mutates
+    # the shared service-role client's PostgREST authorization.
+    sb = get_auth_client()
     try:
         res = sb.auth.get_user(token)
     except Exception:

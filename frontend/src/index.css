@@ -1,18 +1,204 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* ============================================================
+   Criterio design system — "Swiss Modernism 2.0" for SaaS
+   Light, high-contrast (WCAG AA+), single brand accent.
+   Palette: trust-blue #2563EB · action-orange #F97316
+   Type: Plus Jakarta Sans
+   Generated via ui-ux-pro-max → design-system/criterio/MASTER.md
+   ============================================================ */
+
+@theme {
+  --color-brand:  #2563eb;   /* trust blue — primary actions, links */
+  --color-cta:    #f97316;   /* action orange — single hero CTA only */
+  --color-ink:    #1e293b;   /* slate-800 — primary text */
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
-body {
-  font-family: system-ui, -apple-system, sans-serif;
-  background: #f9fafb;
-  color: #111827;
+/* Note: Tailwind v4 preflight already resets margin/padding/box-sizing.
+   A universal `padding:0` here is *unlayered* and would override every
+   layered p-* / px-* utility, so we only keep box-sizing. */
+* { box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: #1e293b;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.006em;
 }
 
-#root {
+/* Clean light canvas with the faintest brand wash in the corners */
+body {
   min-height: 100vh;
+  background:
+    radial-gradient(900px 480px at 100% -5%, rgba(37, 99, 235, 0.06), transparent 60%),
+    radial-gradient(720px 480px at 0% 0%, rgba(249, 115, 22, 0.045), transparent 55%),
+    #f8fafc;
+  background-attachment: fixed;
+}
+
+#root { min-height: 100vh; width: 100%; }
+img, svg, video { max-width: 100%; }
+::selection { background: rgba(37, 99, 235, 0.18); }
+
+::-webkit-scrollbar { height: 10px; width: 10px; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+::-webkit-scrollbar-track { background: transparent; }
+
+.display { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.022em; line-height: 1.1; }
+.dim { color: #64748b; }
+.accent-text { color: #2563eb; font-weight: 600; }
+.accent-text:hover { color: #1d4ed8; }
+
+/* Surface / card — opaque white, hairline border, layered elevation */
+.glass, .surface {
+  background: #ffffff;
+  border: 1px solid #eceff3;
+  border-radius: 18px;
+  box-shadow:
+    0 1px 1px rgba(16, 24, 40, 0.03),
+    0 4px 10px -3px rgba(16, 24, 40, 0.05),
+    0 16px 40px -12px rgba(16, 24, 40, 0.08);
+}
+.card-hover { transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; cursor: pointer; }
+.card-hover:hover {
+  transform: translateY(-3px);
+  border-color: #dbe2ea;
+  box-shadow:
+    0 1px 1px rgba(16, 24, 40, 0.03),
+    0 8px 18px -6px rgba(16, 24, 40, 0.08),
+    0 24px 56px -16px rgba(37, 99, 235, 0.14);
+}
+
+/* Top nav — frosted white */
+.nav-bar {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border-bottom: 1px solid #e2e8f0;
+}
+
+/* Primary button — brand blue */
+.btn-primary {
+  background: #2563eb;
+  color: #fff;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+  cursor: pointer;
+}
+.btn-primary:hover:not(:disabled) { background: #1d4ed8; box-shadow: 0 8px 18px -8px rgba(37, 99, 235, 0.55); }
+.btn-primary:active:not(:disabled) { transform: scale(0.985); }
+.btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35); }
+
+/* Secondary button — white with hairline border */
+.btn-secondary {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
+  cursor: pointer;
+}
+.btn-secondary:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; }
+.btn-secondary:active:not(:disabled) { transform: scale(0.985); }
+.btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25); }
+
+/* CTA button — action orange, reserved for the single most important action */
+.btn-cta {
+  background: #f97316;
+  color: #fff;
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(249, 115, 22, 0.3);
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+  cursor: pointer;
+}
+.btn-cta:hover:not(:disabled) { background: #ea580c; box-shadow: 0 8px 18px -8px rgba(249, 115, 22, 0.55); }
+.btn-cta:active:not(:disabled) { transform: scale(0.985); }
+.btn-cta:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.35); }
+
+/* Text input */
+.field {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  border-radius: 10px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.field::placeholder { color: #94a3b8; }
+.field:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+/* Underline input (auth pages) */
+.field-line {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #cbd5e1;
+  color: #1e293b;
+  border-radius: 0;
+  transition: border-color 0.15s ease;
+}
+.field-line::placeholder { color: #94a3b8; }
+.field-line:focus { outline: none; border-bottom-color: #2563eb; }
+
+/* Subtle column surface for the pipeline board */
+.column {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+}
+
+/* ============================================================
+   Micro-animations — tasteful motion, same style & palette.
+   All disabled under prefers-reduced-motion (below).
+   ============================================================ */
+@keyframes fadeIn   { from { opacity: 0 } to { opacity: 1 } }
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+@keyframes scaleIn  { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }
+@keyframes slideInRight { from { transform: translateX(24px); opacity: .4 } to { transform: translateX(0); opacity: 1 } }
+@keyframes shimmer  { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
+
+.animate-fade    { animation: fadeIn .25s ease both }
+.animate-rise    { animation: fadeInUp .32s cubic-bezier(.2,.7,.3,1) both }
+.animate-pop     { animation: scaleIn .2s cubic-bezier(.2,.7,.3,1) both }
+.animate-drawer  { animation: slideInRight .3s cubic-bezier(.2,.7,.3,1) both }
+.animate-overlay { animation: fadeIn .2s ease both }
+
+/* Stagger children on first paint (e.g. cards in a column / grid) */
+.stagger > * { animation: fadeInUp .34s cubic-bezier(.2,.7,.3,1) both }
+.stagger > *:nth-child(1) { animation-delay: .03s }
+.stagger > *:nth-child(2) { animation-delay: .07s }
+.stagger > *:nth-child(3) { animation-delay: .11s }
+.stagger > *:nth-child(4) { animation-delay: .15s }
+.stagger > *:nth-child(5) { animation-delay: .19s }
+.stagger > *:nth-child(6) { animation-delay: .23s }
+.stagger > *:nth-child(n+7) { animation-delay: .26s }
+
+/* Hover lift — for non-draggable cards (jobs grid). */
+.lift { transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -16px rgba(16, 24, 40, 0.30); }
+
+/* Skeleton shimmer for loading states */
+.skeleton {
+  background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 37%, #eef2f7 63%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease infinite;
+  border-radius: 10px;
+}
+
+/* Respect reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .lift:hover { transform: none; }
 }

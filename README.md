@@ -90,6 +90,15 @@ Open the Supabase SQL editor and run `db/001_create_tables.sql` in full. This cr
 | `RESEND_API_KEY` | resend.com → API Keys |
 | `ANTHROPIC_API_KEY` | console.anthropic.com → API Keys |
 
+## Data retention (GDPR)
+
+Candidate personal data is automatically deleted **12 months after the final
+decision** (offer/rejected). A weekly job (`gdpr_purge` in `backend/scheduler.py`)
+removes eligible candidate records and their CV files from storage; deletes cascade
+to notes, pipeline events, emails, audit log, and NPS responses. The window is
+configurable via the `RETENTION_MONTHS` env var. Admins can preview/run a purge
+from the **AI fairness** page, or via `POST /api/gdpr/purge` (dry-run by default).
+
 ## Development phases
 
 - **Phase 1 (weeks 1–2):** Foundation — auth, job management, candidate pipeline, Kanban UI

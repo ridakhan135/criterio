@@ -4,8 +4,8 @@ All routes under /api/company/auth/*
 """
 import os
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel
-from services.supabase_client import get_client
+from pydantic import BaseModel, EmailStr
+from services.supabase_client import get_client, get_auth_client
 
 router = APIRouter()
 
@@ -21,14 +21,14 @@ class AuthCredentials(BaseModel):
 @router.post("/auth/signup", summary="Company signup")
 def company_signup(body: AuthCredentials):
     """Register a new hiring manager account."""
-    sb = get_client()
     try:
-        res = sb.auth.sign_up({"email": body.email, "password": body.password})
+        res = get_auth_client().auth.sign_up({"email": body.email, "password": body.password})
         if res.user is None:
             raise HTTPException(status_code=400, detail="Signup failed — check email/password")
 
-        # Create the company profile row tied to this auth user
-        sb.table("companies").insert({"user_id": res.user.id}).execute()
+        # Create the company profile row tied to this auth user.
+        # Use the service-role client so the insert bypasses RLS.
+        get_client().table("companies").insert({"user_id": res.user.id}).execute()
 
         return {"message": "Account created.", "user_id": res.user.id}
     except Exception as e:
@@ -42,7 +42,11 @@ def company_login(body: AuthCredentials, response: Response):
     Sets an httpOnly cookie (7-day expiry) — more secure than localStorage.
     Also returns the token in the body for clients that need it explicitly.
     """
-    sb = get_client()
+    # Use an isolated anon client — NEVER the shared service client. Calling
+    # sign_in on the service singleton overwrites its PostgREST auth header with
+    # the user's token, downgrading every later service-role write to that user
+    # and breaking RLS-bypass inserts (e.g. interview_slots).
+    sb = get_auth_client()
     try:
         res = sb.auth.sign_in_with_password({"email": body.email, "password": body.password})
         if res.session is None:
@@ -72,17 +76,23 @@ def company_login(body: AuthCredentials, response: Response):
 
 @router.post("/auth/logout", summary="Company logout")
 def company_logout(response: Response):
-    """Clear the auth cookie."""
-    response.delete_cookie(key=COOKIE_NAME, httponly=True, secure=True, samesite="lax")
+    """Clear the auth cookie. The secure flag must match login, or the browser
+    treats it as a different cookie and never clears it in local (HTTP) dev."""
+    is_prod = os.getenv("RAILWAY_ENVIRONMENT") is not None
+    response.delete_cookie(key=COOKIE_NAME, httponly=True, secure=is_prod, samesite="lax")
     return {"message": "Logged out"}
 
 
+class MagicLinkRequest(BaseModel):
+    email: EmailStr
+
+
 @router.post("/auth/magic-link", summary="Send candidate magic link")
-def send_magic_link(email: str):
+def send_magic_link(body: MagicLinkRequest):
     """Passwordless login for candidates — sends a magic link to check status."""
-    sb = get_client()
+    sb = get_auth_client()   # isolated client — never poison the shared service singleton
     try:
-        sb.auth.sign_in_with_otp({"email": email})
+        sb.auth.sign_in_with_otp({"email": body.email})
         return {"message": "Magic link sent — check your email"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

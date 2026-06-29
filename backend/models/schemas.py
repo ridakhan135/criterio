@@ -34,6 +34,12 @@ class JobOut(BaseModel):
     created_at: str
 
 
+class JobUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[JobStatus] = None
+
+
 # ── Candidates ────────────────────────────────────────────────────────────────
 
 class ApplicationIn(BaseModel):
@@ -48,6 +54,12 @@ class StageUpdate(BaseModel):
 
 class NoteIn(BaseModel):
     body: str
+    is_feedback: bool = False   # True = feedback used for AI email drafting; default note is recruiter-only
+
+
+class ScoreOverride(BaseModel):
+    score: int
+    note: str   # required reason — logged to the audit trail
 
 
 class CandidateOut(BaseModel):
