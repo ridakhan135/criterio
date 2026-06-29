@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# Dev tooling
+pytest==8.2.2
+black==25.11.0
+isort==6.1.0
