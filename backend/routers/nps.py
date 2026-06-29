@@ -5,11 +5,14 @@ POST /api/nps              — candidate submits score (public, no auth)
 GET  /api/nps/score        — NPS calculation: (promoters-detractors)/total × 100 (auth)
 GET  /api/nps/responses    — recent responses with comments (auth)
 """
+
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from typing import Optional
-from services.supabase_client import get_client
+
 from services.auth_service import get_current_company
+from services.supabase_client import get_client
 from services.tenancy import company_job_ids
 
 router = APIRouter()
@@ -21,12 +24,13 @@ def _company_candidate_ids(user) -> list:
     job_ids = company_job_ids(user)
     if not job_ids:
         return []
-    return [c["id"] for c in
-            sb.table("candidates").select("id").in_("job_id", job_ids).execute().data]
+    return [
+        c["id"] for c in sb.table("candidates").select("id").in_("job_id", job_ids).execute().data
+    ]
 
 
 class NpsIn(BaseModel):
-    candidate_id: str                       # survey is always opened via /nps/{candidate_id}
+    candidate_id: str  # survey is always opened via /nps/{candidate_id}
     score: int = Field(..., ge=1, le=10)
     comment: Optional[str] = ""
 
@@ -42,12 +46,14 @@ def submit_nps(body: NpsIn):
     if not c.data:
         raise HTTPException(status_code=404, detail="Candidate not found")
 
-    sb.table("nps_responses").insert({
-        "candidate_id": body.candidate_id,
-        "score": body.score,
-        "comment": body.comment or None,
-        "exit_stage": c.data[0]["stage"],
-    }).execute()
+    sb.table("nps_responses").insert(
+        {
+            "candidate_id": body.candidate_id,
+            "score": body.score,
+            "comment": body.comment or None,
+            "exit_stage": c.data[0]["stage"],
+        }
+    ).execute()
     return {"submitted": True}
 
 
@@ -55,16 +61,19 @@ def submit_nps(body: NpsIn):
 def get_nps_score(user=Depends(get_current_company)):
     sb = get_client()
     cand_ids = _company_candidate_ids(user)
-    rows = (sb.table("nps_responses").select("score").in_("candidate_id", cand_ids).execute().data
-            if cand_ids else [])
+    rows = (
+        sb.table("nps_responses").select("score").in_("candidate_id", cand_ids).execute().data
+        if cand_ids
+        else []
+    )
 
     if not rows:
         return {"nps": None, "total": 0, "promoters": 0, "detractors": 0, "passives": 0}
 
     total = len(rows)
-    promoters  = sum(1 for r in rows if r["score"] >= 9)
+    promoters = sum(1 for r in rows if r["score"] >= 9)
     detractors = sum(1 for r in rows if r["score"] <= 6)
-    passives   = total - promoters - detractors
+    passives = total - promoters - detractors
     nps = round((promoters - detractors) / total * 100)
 
     return {
@@ -97,12 +106,21 @@ def get_responses(limit: int = 20, user=Depends(get_current_company)):
 def get_trend(user=Depends(get_current_company)):
     sb = get_client()
     cand_ids = _company_candidate_ids(user)
-    rows = (sb.table("nps_responses").select("score, created_at").in_("candidate_id", cand_ids)
-            .order("created_at").execute().data if cand_ids else [])
+    rows = (
+        sb.table("nps_responses")
+        .select("score, created_at")
+        .in_("candidate_id", cand_ids)
+        .order("created_at")
+        .execute()
+        .data
+        if cand_ids
+        else []
+    )
 
     # Group by month
     from collections import defaultdict
     from datetime import datetime
+
     monthly: dict[str, list[int]] = defaultdict(list)
     for r in rows:
         month = r["created_at"][:7]  # "2024-09"
@@ -112,7 +130,7 @@ def get_trend(user=Depends(get_current_company)):
     for month in sorted(monthly.keys())[-6:]:
         scores = monthly[month]
         total = len(scores)
-        promoters  = sum(1 for s in scores if s >= 9)
+        promoters = sum(1 for s in scores if s >= 9)
         detractors = sum(1 for s in scores if s <= 6)
         nps = round((promoters - detractors) / total * 100) if total else None
         trend.append({"month": month, "nps": nps, "total": total})

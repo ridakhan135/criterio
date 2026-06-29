@@ -5,8 +5,10 @@ Returns a structured result: {score: int, reasoning: str, gaps: [str]}.
 The provider is isolated here so it can be swapped (Claude, Gemini, etc.)
 without touching the routes.
 """
-import os
+
 import json
+import os
+
 import httpx
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -59,7 +61,7 @@ def score_cv(jd_text: str, cv_text: str) -> dict:
 
     data = json.loads(content)
     score = int(data.get("score", 0))
-    score = max(0, min(100, score))   # clamp
+    score = max(0, min(100, score))  # clamp
     return {
         "score": score,
         "reasoning": data.get("reasoning", ""),

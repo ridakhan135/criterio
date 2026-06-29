@@ -8,19 +8,44 @@ export default function ScoreRing({ value, label, sub, color = '#2563eb', size =
   return (
     <div className="flex items-center gap-3">
       <svg width={size} height={size} className="shrink-0">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e2e8f0" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
-          strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset}
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="#e2e8f0"
+          strokeWidth={stroke}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: 'stroke-dashoffset .6s cubic-bezier(.2,.7,.3,1)' }} />
-        <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle"
-          fontSize={Math.round(size * 0.3)} fontWeight="700" fill="#1e293b">
+          style={{ transition: 'stroke-dashoffset .6s cubic-bezier(.2,.7,.3,1)' }}
+        />
+        <text
+          x="50%"
+          y="50%"
+          dominantBaseline="central"
+          textAnchor="middle"
+          fontSize={Math.round(size * 0.3)}
+          fontWeight="700"
+          fill="#1e293b"
+        >
           {value == null ? '—' : value}
         </text>
       </svg>
       {(label || sub) && (
         <div>
-          {label && <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{label}</p>}
+          {label && (
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{label}</p>
+          )}
           {sub && <p className="text-sm text-slate-500 mt-0.5">{sub}</p>}
         </div>
       )}

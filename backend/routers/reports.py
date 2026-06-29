@@ -2,13 +2,14 @@
 Server-generated reports.
 GET /api/reports/{job_id}/fairness.pdf — quarterly fairness report PDF (auth required)
 """
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
-from services.supabase_client import get_client
 from services.auth_service import get_current_company
-from services.tenancy import verify_job
 from services.pdf_report import build_fairness_pdf
+from services.supabase_client import get_client
+from services.tenancy import verify_job
 
 router = APIRouter()
 
@@ -25,7 +26,9 @@ def fairness_report(job_id: str, user=Depends(get_current_company)):
 
     candidates = sb.table("candidates").select("stage").eq("job_id", job_id).execute().data
 
-    cand_ids = [c["id"] for c in sb.table("candidates").select("id").eq("job_id", job_id).execute().data]
+    cand_ids = [
+        c["id"] for c in sb.table("candidates").select("id").eq("job_id", job_id).execute().data
+    ]
     audit_logs = []
     if cand_ids:
         audit_logs = (

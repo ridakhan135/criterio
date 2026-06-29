@@ -5,6 +5,7 @@ Used for semantic CV<->JD matching, find-similar, and dedup.
 Model: BAAI/bge-small-en-v1.5 -> 384-dim vectors. The model is lazy-loaded
 once per process (first call downloads ~130MB, then cached on disk).
 """
+
 import math
 from functools import lru_cache
 from typing import List, Optional
@@ -16,6 +17,7 @@ EMBED_DIM = 384
 @lru_cache(maxsize=1)
 def _model():
     from fastembed import TextEmbedding
+
     return TextEmbedding(MODEL_NAME)
 
 

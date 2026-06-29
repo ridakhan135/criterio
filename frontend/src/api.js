@@ -1,6 +1,6 @@
 const BASE = import.meta.env.VITE_API_URL || ''
 
-const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function attempt(method, path, body) {
   const isForm = body instanceof FormData
@@ -22,9 +22,7 @@ async function attempt(method, path, body) {
       window.location.href = '/login'
     }
     // FastAPI 422s return detail as an array of validation errors
-    const detail = Array.isArray(err.detail)
-      ? err.detail.map(e => e.msg).join(', ')
-      : err.detail
+    const detail = Array.isArray(err.detail) ? err.detail.map((e) => e.msg).join(', ') : err.detail
     const e = new Error(detail || 'Request failed')
     e.status = res.status
     throw e
@@ -50,8 +48,8 @@ async function request(method, path, body) {
 }
 
 export const api = {
-  get:    (path)       => request('GET', path),
-  post:   (path, body) => request('POST', path, body),
-  patch:  (path, body) => request('PATCH', path, body),
-  delete: (path)       => request('DELETE', path),
+  get: (path) => request('GET', path),
+  post: (path, body) => request('POST', path, body),
+  patch: (path, body) => request('PATCH', path, body),
+  delete: (path) => request('DELETE', path),
 }

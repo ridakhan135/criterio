@@ -3,12 +3,13 @@ Serving side of the hire-likelihood model — loads the trained artifact and
 scores a candidate. The artifact is lazy-loaded once per process (and can be
 reloaded after retraining via `reload_model()`).
 """
+
 import os
 from functools import lru_cache
 from typing import Optional
 
-import numpy as np
 import joblib
+import numpy as np
 
 from ml.features import candidate_features
 

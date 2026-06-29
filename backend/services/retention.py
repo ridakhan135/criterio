@@ -9,8 +9,9 @@ Deleting a candidate row cascades to notes, pipeline_events, emails_sent,
 ai_audit_log, and nps_responses (ON DELETE CASCADE). We also remove the CV file
 from storage so no personal data lingers.
 """
+
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 
 TERMINAL_STAGES = ["offer", "rejected"]
 
@@ -36,11 +37,18 @@ def eligible(sb, older_than_days=None, company_id=None):
 
     job_ids = None
     if company_id:
-        job_ids = [j["id"] for j in sb.table("jobs").select("id").eq("company_id", company_id).execute().data]
+        job_ids = [
+            j["id"]
+            for j in sb.table("jobs").select("id").eq("company_id", company_id).execute().data
+        ]
         if not job_ids:
             return []
 
-    q = sb.table("candidates").select("id, name, stage, created_at, last_contact, cv_url, job_id").in_("stage", TERMINAL_STAGES)
+    q = (
+        sb.table("candidates")
+        .select("id, name, stage, created_at, last_contact, cv_url, job_id")
+        .in_("stage", TERMINAL_STAGES)
+    )
     if job_ids is not None:
         q = q.in_("job_id", job_ids)
     rows = q.execute().data

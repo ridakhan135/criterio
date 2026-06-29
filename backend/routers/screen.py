@@ -2,11 +2,13 @@
 AI screening routes.
 POST /api/screen/{job_id}  — score all unscreened candidates for a job.
 """
+
 from fastapi import APIRouter, Depends, HTTPException
-from services.supabase_client import get_client
+
+from services.ai_scorer import score_cv
 from services.auth_service import get_current_company
 from services.cv_extractor import extract_text_from_cv
-from services.ai_scorer import score_cv
+from services.supabase_client import get_client
 
 router = APIRouter()
 
@@ -45,20 +47,24 @@ def screen_job(job_id: str, rescore: bool = False, user=Depends(get_current_comp
             sb.table("candidates").update({"ai_score": scored["score"]}).eq("id", c["id"]).execute()
 
             # Append-only audit log
-            sb.table("ai_audit_log").insert({
-                "candidate_id": c["id"],
-                "score": scored["score"],
-                "reasoning": scored["reasoning"],
-                "jd_snapshot": jd_text,
-                "model_version": scored["model_version"],
-            }).execute()
+            sb.table("ai_audit_log").insert(
+                {
+                    "candidate_id": c["id"],
+                    "score": scored["score"],
+                    "reasoning": scored["reasoning"],
+                    "jd_snapshot": jd_text,
+                    "model_version": scored["model_version"],
+                }
+            ).execute()
 
-            results.append({
-                "id": c["id"],
-                "name": c["name"],
-                "status": "scored",
-                "score": scored["score"],
-            })
+            results.append(
+                {
+                    "id": c["id"],
+                    "name": c["name"],
+                    "status": "scored",
+                    "score": scored["score"],
+                }
+            )
         except Exception as e:
             results.append({"id": c["id"], "name": c["name"], "status": f"error: {e}"})
 

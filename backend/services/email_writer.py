@@ -4,7 +4,9 @@ Two modes:
   - auto:   given JD + candidate + stage notes, draft a warm personal email
   - guided: manager writes a rough note, AI rewrites it as a polished email
 """
+
 import os
+
 import httpx
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -66,8 +68,9 @@ def _call_groq(system: str, user: str) -> str:
     return resp.json()["choices"][0]["message"]["content"].strip()
 
 
-def draft_auto(candidate_name: str, job_title: str, stage: str, notes: str = "",
-               email_type: str = "update") -> str:
+def draft_auto(
+    candidate_name: str, job_title: str, stage: str, notes: str = "", email_type: str = "update"
+) -> str:
     intent = INTENT.get(email_type, INTENT["update"])
     user = (
         f"Candidate name: {candidate_name}\n"

@@ -3,10 +3,13 @@ Ghost-prevention alerts.
 A candidate is "ghosted" if they've had no contact for >7 days and are still
 active (not in offer or rejected). Computed live so it's always accurate.
 """
-from datetime import datetime, timezone, timedelta
+
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends
-from services.supabase_client import get_client
+
 from services.auth_service import get_current_company
+from services.supabase_client import get_client
 from services.tenancy import verify_job
 
 router = APIRouter()

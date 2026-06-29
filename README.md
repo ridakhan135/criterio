@@ -24,28 +24,34 @@ An AI-native hiring platform for small and mid-size businesses. Criterio replace
 ```
 criterio/
 ├── backend/
-│   ├── main.py              # FastAPI app entry point
-│   ├── routers/             # Route handlers
-│   │   ├── auth.py          # Company signup/login, candidate magic link
-│   │   ├── jobs.py          # Create/list/close jobs
-│   │   ├── candidates.py    # Kanban stage moves, notes, list by job
-│   │   └── apply.py         # Public application form + CV upload
-│   ├── models/
-│   │   └── schemas.py       # Pydantic request/response models
-│   ├── services/
-│   │   ├── supabase_client.py
-│   │   └── auth_service.py  # JWT middleware
+│   ├── main.py              # FastAPI app entry point (registers all routers)
+│   ├── scheduler.py         # APScheduler jobs (ghost sweep, nudges, GDPR purge)
+│   ├── seed_demo.py         # Seed a demo company + candidates with PDF CVs
+│   ├── pyproject.toml       # black / isort config
+│   ├── routers/             # Route handlers (auth, jobs, candidates, apply,
+│   │                        #   screen, emails, alerts, slots, nps, reports,
+│   │                        #   match, ai, parse, ml, portal)
+│   ├── services/            # supabase_client, auth_service, tenancy, mailer,
+│   │                        #   cv_extractor, cv_parser, ai_scorer, email_writer,
+│   │                        #   embeddings, retention, ics_builder, pdf_report
+│   ├── ml/                  # Hire-likelihood model: features, train, predictor
+│   ├── models/schemas.py    # Pydantic request/response models
+│   ├── tests/               # pytest suite (critical paths)
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
 │   ├── src/
-│   │   ├── api.js           # Fetch wrapper (cookie-based auth)
+│   │   ├── api.js           # Fetch wrapper (cookie auth, GET retry)
 │   │   ├── auth.js          # Login/logout/session helpers
-│   │   ├── components/
-│   │   └── pages/
+│   │   ├── components/      # Avatar, ScoreRing, Toast, ErrorBoundary, Icons…
+│   │   └── pages/           # Login, Jobs, Pipeline, Fairness, Insights…
+│   ├── .prettierrc
 │   └── package.json
-└── db/
-    └── 001_create_tables.sql  # Full schema — run in Supabase SQL editor
+└── db/                      # SQL migrations — run in order in the Supabase editor
+    ├── 001_create_tables.sql
+    ├── 002_embeddings.sql
+    ├── 003_note_feedback.sql
+    └── 004_candidate_parsed.sql
 ```
 
 ## Getting started
@@ -78,7 +84,7 @@ npm run dev
 
 ### 4. Database
 
-Open the Supabase SQL editor and run `db/001_create_tables.sql` in full. This creates all 8 tables with RLS policies.
+Open the Supabase SQL editor and run the `db/*.sql` migrations **in numeric order** (`001` → `004`). `001` creates all tables with RLS policies; the rest add embeddings, the note-feedback flag, and the cached CV parse. The backend degrades gracefully if a later migration hasn't been run yet.
 
 ## Environment variables
 

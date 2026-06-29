@@ -2,9 +2,10 @@
 Minimal ICS (iCalendar) builder — no external deps.
 Returns a UTF-8 string suitable for attaching as invite.ics.
 """
+
+import uuid as _uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-import uuid as _uuid
 
 
 def _fmt(dt: datetime) -> str:

@@ -11,16 +11,17 @@ Jobs:
                    Logs a count of ghosted candidates across all jobs so trends
                    are visible in the server log / APM.
 """
+
 import logging
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from services.supabase_client import get_client
 from services.email_writer import draft_auto
+from services.supabase_client import get_client
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,9 @@ def monthly_nudge():
 
         job_title = (c.get("jobs") or {}).get("title", "the role")
         try:
-            body = draft_auto(c["name"], job_title, c["stage"], "Monthly check-in from the hiring team")
+            body = draft_auto(
+                c["name"], job_title, c["stage"], "Monthly check-in from the hiring team"
+            )
         except Exception as exc:
             logger.error("Draft failed for candidate %s: %s", c["id"], exc)
             continue
@@ -82,12 +85,14 @@ def monthly_nudge():
         _send_via_resend(c["email"], body)
         now = datetime.now(timezone.utc).isoformat()
 
-        sb.table("emails_sent").insert({
-            "candidate_id": c["id"],
-            "type": "nudge",
-            "body": body,
-            "approved_by": None,
-        }).execute()
+        sb.table("emails_sent").insert(
+            {
+                "candidate_id": c["id"],
+                "type": "nudge",
+                "body": body,
+                "approved_by": None,
+            }
+        ).execute()
 
         sb.table("candidates").update({"last_contact": now}).eq("id", c["id"]).execute()
         sent += 1
@@ -120,7 +125,8 @@ def gdpr_purge():
     """GDPR retention: weekly, delete candidates past the retention window
     (default 12 months after final decision) along with their CV files."""
     from services import retention
+
     sb = get_client()
-    rows = retention.eligible(sb)            # all companies, default RETENTION_MONTHS
+    rows = retention.eligible(sb)  # all companies, default RETENTION_MONTHS
     deleted = retention.purge(sb, rows)
     logger.info("[gdpr_purge] deleted %d candidate(s) past the retention window", deleted)

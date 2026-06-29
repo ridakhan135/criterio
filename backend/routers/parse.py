@@ -7,11 +7,13 @@ Structured CV parsing routes.
 Parsed data is cached in candidates.parsed (jsonb) — computed once at apply time
 and lazily backfilled here, so we don't re-download/re-parse PDFs on every load.
 """
+
 from fastapi import APIRouter, Depends, HTTPException
-from services.supabase_client import get_client
+
+from routers.jobs import _company_id_for_user
 from services.auth_service import get_current_company
 from services.cv_parser import parse_cv, parse_text
-from routers.jobs import _company_id_for_user
+from services.supabase_client import get_client
 
 router = APIRouter()
 
@@ -20,7 +22,14 @@ EMPTY = {"skills": [], "years_experience": None, "seniority": None}
 
 def _assert_owns_job(sb, user, job_id):
     company_id = _company_id_for_user(user["user_id"])
-    job = sb.table("jobs").select("id").eq("id", job_id).eq("company_id", company_id).limit(1).execute()
+    job = (
+        sb.table("jobs")
+        .select("id")
+        .eq("id", job_id)
+        .eq("company_id", company_id)
+        .limit(1)
+        .execute()
+    )
     if not job.data:
         raise HTTPException(status_code=404, detail="Job not found")
 
@@ -28,9 +37,15 @@ def _assert_owns_job(sb, user, job_id):
 def _fetch_candidates(sb, job_id):
     """Fetch candidates including the cached `parsed` column if it exists."""
     try:
-        return sb.table("candidates").select("id, cv_url, parsed").eq("job_id", job_id).execute().data, True
+        return (
+            sb.table("candidates").select("id, cv_url, parsed").eq("job_id", job_id).execute().data,
+            True,
+        )
     except Exception:
-        return sb.table("candidates").select("id, cv_url").eq("job_id", job_id).execute().data, False
+        return (
+            sb.table("candidates").select("id, cv_url").eq("job_id", job_id).execute().data,
+            False,
+        )
 
 
 def _parsed_for(sb, c, has_col):
@@ -82,10 +97,24 @@ def skills_gap(job_id: str, user=Depends(get_current_company)):
 def parse_candidate(candidate_id: str, user=Depends(get_current_company)):
     sb = get_client()
     try:
-        row = sb.table("candidates").select("id, cv_url, parsed").eq("id", candidate_id).limit(1).execute().data
+        row = (
+            sb.table("candidates")
+            .select("id, cv_url, parsed")
+            .eq("id", candidate_id)
+            .limit(1)
+            .execute()
+            .data
+        )
         has_col = True
     except Exception:
-        row = sb.table("candidates").select("id, cv_url").eq("id", candidate_id).limit(1).execute().data
+        row = (
+            sb.table("candidates")
+            .select("id, cv_url")
+            .eq("id", candidate_id)
+            .limit(1)
+            .execute()
+            .data
+        )
         has_col = False
     if not row:
         raise HTTPException(status_code=404, detail="Candidate not found")

@@ -1,8 +1,9 @@
 import os
 import time
-import httpx
 from typing import Optional
-from supabase import create_client, Client
+
+import httpx
+from supabase import Client, create_client
 
 _client: Optional[Client] = None
 
@@ -13,6 +14,7 @@ def _options():
     concurrency are handled with `with_retry` + the frontend GET retry instead.)"""
     try:
         from supabase.lib.client_options import ClientOptions
+
         return ClientOptions(postgrest_client_timeout=30, storage_client_timeout=30)
     except Exception:
         return None

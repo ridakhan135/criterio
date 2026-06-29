@@ -1,6 +1,7 @@
-from pydantic import BaseModel, EmailStr
-from typing import Optional
 from enum import Enum
+from typing import Optional
+
+from pydantic import BaseModel, EmailStr
 
 
 class JobStatus(str, Enum):
@@ -18,6 +19,7 @@ class CandidateStage(str, Enum):
 
 
 # ── Jobs ──────────────────────────────────────────────────────────────────────
+
 
 class JobCreate(BaseModel):
     title: str
@@ -42,6 +44,7 @@ class JobUpdate(BaseModel):
 
 # ── Candidates ────────────────────────────────────────────────────────────────
 
+
 class ApplicationIn(BaseModel):
     name: str
     email: EmailStr
@@ -54,12 +57,14 @@ class StageUpdate(BaseModel):
 
 class NoteIn(BaseModel):
     body: str
-    is_feedback: bool = False   # True = feedback used for AI email drafting; default note is recruiter-only
+    is_feedback: bool = (
+        False  # True = feedback used for AI email drafting; default note is recruiter-only
+    )
 
 
 class ScoreOverride(BaseModel):
     score: int
-    note: str   # required reason — logged to the audit trail
+    note: str  # required reason — logged to the audit trail
 
 
 class CandidateOut(BaseModel):

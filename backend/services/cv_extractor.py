@@ -1,8 +1,11 @@
 """
 CV text extraction — pull plain text from a PDF stored in Supabase Storage.
 """
+
 import io
+
 from pypdf import PdfReader
+
 from services.supabase_client import get_client
 
 
@@ -25,5 +28,5 @@ def extract_text_from_cv(cv_url: str) -> str:
     """Download the PDF from storage and return its plain text."""
     sb = get_client()
     path = _path_from_url(cv_url)
-    data = sb.storage.from_("cvs").download(path)   # bytes
+    data = sb.storage.from_("cvs").download(path)  # bytes
     return extract_text_from_bytes(data)

@@ -4,14 +4,17 @@ Supervised ML routes — hire-likelihood model.
   GET  /api/ml/status              — model metadata + metrics
   GET  /api/ml/predict/{cand_id}   — P(offer) for one candidate
 """
-import os
+
 import json
+import os
+
 from fastapi import APIRouter, Depends, HTTPException
-from services.supabase_client import get_client
-from services.auth_service import get_current_company
-from routers.jobs import _company_id_for_user
-from ml import train as trainer
+
 from ml import predictor
+from ml import train as trainer
+from routers.jobs import _company_id_for_user
+from services.auth_service import get_current_company
+from services.supabase_client import get_client
 
 router = APIRouter()
 
@@ -46,12 +49,19 @@ def status(user=Depends(get_current_company)):
 def fairness(user=Depends(get_current_company)):
     sb = get_client()
     company_id = _company_id_for_user(user["user_id"])
-    job_ids = [j["id"] for j in sb.table("jobs").select("id").eq("company_id", company_id).execute().data]
+    job_ids = [
+        j["id"] for j in sb.table("jobs").select("id").eq("company_id", company_id).execute().data
+    ]
     if not job_ids:
         return {"total": 0, "scored": 0, "bands": [], "four_fifths": None, "recent_audit": []}
 
-    cands = (sb.table("candidates").select("id, ai_score, stage, job_id")
-             .in_("job_id", job_ids).execute().data)
+    cands = (
+        sb.table("candidates")
+        .select("id, ai_score, stage, job_id")
+        .in_("job_id", job_ids)
+        .execute()
+        .data
+    )
     total = len(cands)
     scored = [c for c in cands if c.get("ai_score") is not None]
     overall_avg = round(sum(c["ai_score"] for c in scored) / len(scored), 1) if scored else None
@@ -70,29 +80,55 @@ def fairness(user=Depends(get_current_company)):
         rate = round(advanced / decided, 3) if decided else None
         if rate is not None:
             rates[name] = rate
-        band_rows.append({"band": name, "count": len(members), "advanced": advanced,
-                          "rejected": rejected, "advance_rate": rate})
+        band_rows.append(
+            {
+                "band": name,
+                "count": len(members),
+                "advanced": advanced,
+                "rejected": rejected,
+                "advance_rate": rate,
+            }
+        )
 
     # Four-fifths (80%) rule across score bands: lowest selection rate / highest.
-    four_fifths = round(min(rates.values()) / max(rates.values()), 3) if len(rates) >= 2 and max(rates.values()) > 0 else None
+    four_fifths = (
+        round(min(rates.values()) / max(rates.values()), 3)
+        if len(rates) >= 2 and max(rates.values()) > 0
+        else None
+    )
 
     cand_ids = [c["id"] for c in cands]
     recent = []
     if cand_ids:
-        rows = (sb.table("ai_audit_log")
-                .select("score, reasoning, model_version, created_at, candidates(name)")
-                .in_("candidate_id", cand_ids).order("created_at", desc=True).limit(8).execute().data)
-        recent = [{"name": (r.get("candidates") or {}).get("name"), "score": r.get("score"),
-                   "reasoning": r.get("reasoning"), "model_version": r.get("model_version"),
-                   "created_at": r.get("created_at")} for r in rows]
+        rows = (
+            sb.table("ai_audit_log")
+            .select("score, reasoning, model_version, created_at, candidates(name)")
+            .in_("candidate_id", cand_ids)
+            .order("created_at", desc=True)
+            .limit(8)
+            .execute()
+            .data
+        )
+        recent = [
+            {
+                "name": (r.get("candidates") or {}).get("name"),
+                "score": r.get("score"),
+                "reasoning": r.get("reasoning"),
+                "model_version": r.get("model_version"),
+                "created_at": r.get("created_at"),
+            }
+            for r in rows
+        ]
 
     # Bias alert: flag any cohort (here: a job) whose average AI score sits
     # 15+ points below the company-wide average. (Demographic cohorts would
     # require protected attributes, which we intentionally don't collect.)
     alerts = []
     if overall_avg is not None:
-        titles = {j["id"]: j["title"] for j in
-                  sb.table("jobs").select("id, title").in_("id", job_ids).execute().data}
+        titles = {
+            j["id"]: j["title"]
+            for j in sb.table("jobs").select("id, title").in_("id", job_ids).execute().data
+        }
         by_job = {}
         for c in scored:
             by_job.setdefault(c["job_id"], []).append(c["ai_score"])
@@ -100,8 +136,14 @@ def fairness(user=Depends(get_current_company)):
             if len(vals) >= 3:
                 avg = round(sum(vals) / len(vals), 1)
                 if overall_avg - avg >= 15:
-                    alerts.append({"cohort": titles.get(jid, "Job"), "avg": avg,
-                                   "delta": round(overall_avg - avg, 1), "n": len(vals)})
+                    alerts.append(
+                        {
+                            "cohort": titles.get(jid, "Job"),
+                            "avg": avg,
+                            "delta": round(overall_avg - avg, 1),
+                            "n": len(vals),
+                        }
+                    )
     alerts.sort(key=lambda a: -a["delta"])
 
     return {
@@ -120,9 +162,14 @@ def fairness(user=Depends(get_current_company)):
 @router.get("/predict/{candidate_id}", summary="Hire-likelihood for a candidate")
 def predict_candidate(candidate_id: str, user=Depends(get_current_company)):
     sb = get_client()
-    row = (sb.table("candidates")
-           .select("id, job_id, ai_score, cv_url, cover_note, stage, embedding")
-           .eq("id", candidate_id).limit(1).execute().data)
+    row = (
+        sb.table("candidates")
+        .select("id, job_id, ai_score, cv_url, cover_note, stage, embedding")
+        .eq("id", candidate_id)
+        .limit(1)
+        .execute()
+        .data
+    )
     if not row:
         raise HTTPException(status_code=404, detail="Candidate not found")
     c = row[0]

@@ -1,13 +1,15 @@
 import logging
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
-from models.schemas import StageUpdate, NoteIn, ScoreOverride
-from services import retention
+
+from models.schemas import NoteIn, ScoreOverride, StageUpdate
 from routers.jobs import _company_id_for_user
-from services.supabase_client import get_client
+from services import retention
 from services.auth_service import get_current_company
-from services.tenancy import verify_job, verify_candidate
+from services.supabase_client import get_client
+from services.tenancy import verify_candidate, verify_job
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +27,14 @@ def _schedule_nps_email(candidate_id: str, stage: str):
 
         def send_nps():
             sb = get_client()
-            rows = sb.table("candidates").select("name, email, jobs(title)").eq("id", candidate_id).limit(1).execute().data
+            rows = (
+                sb.table("candidates")
+                .select("name, email, jobs(title)")
+                .eq("id", candidate_id)
+                .limit(1)
+                .execute()
+                .data
+            )
             if not rows:
                 return
             c = rows[0]
@@ -40,12 +49,20 @@ def _schedule_nps_email(candidate_id: str, stage: str):
                 f"Thanks,\nThe Hiring Team"
             )
             from services.mailer import send_email
-            send_email(to=c["email"], subject="Quick question about your experience", text=body)
-            sb.table("emails_sent").insert({
-                "candidate_id": candidate_id, "type": "update", "body": body, "approved_by": None,
-            }).execute()
 
-        scheduler.add_job(send_nps, "date", run_date=run_at, id=f"nps_{candidate_id}", replace_existing=True)
+            send_email(to=c["email"], subject="Quick question about your experience", text=body)
+            sb.table("emails_sent").insert(
+                {
+                    "candidate_id": candidate_id,
+                    "type": "update",
+                    "body": body,
+                    "approved_by": None,
+                }
+            ).execute()
+
+        scheduler.add_job(
+            send_nps, "date", run_date=run_at, id=f"nps_{candidate_id}", replace_existing=True
+        )
     except Exception as exc:
         # Never block a stage move because of NPS scheduling, but don't swallow silently.
         logger.warning("Failed to schedule NPS email for candidate %s: %s", candidate_id, exc)
@@ -55,9 +72,15 @@ def _schedule_nps_email(candidate_id: str, stage: str):
 def list_candidates(job_id: str, user=Depends(get_current_company)):
     verify_job(job_id, user)
     sb = get_client()
-    rows = (sb.table("candidates")
-            .select("id, job_id, name, email, cv_url, cover_note, ai_score, stage, last_contact, created_at")
-            .eq("job_id", job_id).order("created_at").execute())
+    rows = (
+        sb.table("candidates")
+        .select(
+            "id, job_id, name, email, cv_url, cover_note, ai_score, stage, last_contact, created_at"
+        )
+        .eq("job_id", job_id)
+        .order("created_at")
+        .execute()
+    )
     return rows.data
 
 
@@ -86,23 +109,29 @@ def update_stage(candidate_id: str, body: StageUpdate, user=Depends(get_current_
     sb = get_client()
 
     # Fetch current stage for audit log
-    current = sb.table("candidates").select("stage, job_id").eq("id", candidate_id).limit(1).execute()
+    current = (
+        sb.table("candidates").select("stage, job_id").eq("id", candidate_id).limit(1).execute()
+    )
     if not current.data:
         raise HTTPException(status_code=404, detail="Candidate not found")
 
     from_stage = current.data[0]["stage"]
 
     # Record the move first so the audit trail can't be lost if the update fails.
-    sb.table("pipeline_events").insert({
-        "candidate_id": candidate_id,
-        "from_stage": from_stage,
-        "to_stage": body.stage,
-    }).execute()
+    sb.table("pipeline_events").insert(
+        {
+            "candidate_id": candidate_id,
+            "from_stage": from_stage,
+            "to_stage": body.stage,
+        }
+    ).execute()
 
     # Moving a candidate counts as activity — reset the ghost timer so they
     # drop off the "needs attention" list. (Also updated on emails/snooze.)
     now = datetime.now(timezone.utc).isoformat()
-    sb.table("candidates").update({"stage": body.stage, "last_contact": now}).eq("id", candidate_id).execute()
+    sb.table("candidates").update({"stage": body.stage, "last_contact": now}).eq(
+        "id", candidate_id
+    ).execute()
 
     # Queue NPS survey email 24h after final decision
     if body.stage in NPS_TRIGGER_STAGES and from_stage not in NPS_TRIGGER_STAGES:
@@ -117,13 +146,16 @@ def job_audit_log(job_id: str, user=Depends(get_current_company)):
     sb = get_client()
     # Scope to this job's candidates IN THE QUERY rather than scanning the whole
     # global audit table and filtering in Python.
-    job_candidate_ids = [c["id"] for c in
-        sb.table("candidates").select("id").eq("job_id", job_id).execute().data]
+    job_candidate_ids = [
+        c["id"] for c in sb.table("candidates").select("id").eq("job_id", job_id).execute().data
+    ]
     if not job_candidate_ids:
         return []
     rows = (
         sb.table("ai_audit_log")
-        .select("score, reasoning, jd_snapshot, model_version, created_at, candidate_id, candidates(name, stage)")
+        .select(
+            "score, reasoning, jd_snapshot, model_version, created_at, candidate_id, candidates(name, stage)"
+        )
         .in_("candidate_id", job_candidate_ids)
         .order("created_at", desc=True)
         .execute()
@@ -154,11 +186,16 @@ def add_note(candidate_id: str, body: NoteIn, user=Depends(get_current_company))
 def get_notes(candidate_id: str, user=Depends(get_current_company)):
     verify_candidate(candidate_id, user)
     sb = get_client()
-    rows = sb.table("notes").select("*").eq("candidate_id", candidate_id).order("created_at").execute()
+    rows = (
+        sb.table("notes").select("*").eq("candidate_id", candidate_id).order("created_at").execute()
+    )
     return rows.data
 
 
-@router.patch("/candidates/{candidate_id}/score", summary="Manually override the AI score (human-in-the-loop, logged)")
+@router.patch(
+    "/candidates/{candidate_id}/score",
+    summary="Manually override the AI score (human-in-the-loop, logged)",
+)
 def override_score(candidate_id: str, body: ScoreOverride, user=Depends(get_current_company)):
     if not (0 <= body.score <= 100):
         raise HTTPException(status_code=422, detail="Score must be between 0 and 100")
@@ -173,12 +210,14 @@ def override_score(candidate_id: str, body: ScoreOverride, user=Depends(get_curr
 
     sb.table("candidates").update({"ai_score": body.score}).eq("id", candidate_id).execute()
     # Append-only audit entry so the override is fully traceable.
-    sb.table("ai_audit_log").insert({
-        "candidate_id": candidate_id,
-        "score": body.score,
-        "reasoning": f"Manual override by hiring manager (was {prev if prev is not None else 'unscored'}). Reason: {body.note.strip()}",
-        "model_version": "manual-override",
-    }).execute()
+    sb.table("ai_audit_log").insert(
+        {
+            "candidate_id": candidate_id,
+            "score": body.score,
+            "reasoning": f"Manual override by hiring manager (was {prev if prev is not None else 'unscored'}). Reason: {body.note.strip()}",
+            "model_version": "manual-override",
+        }
+    ).execute()
     return {"candidate_id": candidate_id, "ai_score": body.score, "previous": prev}
 
 
@@ -187,23 +226,40 @@ def gdpr_eligible(older_than_days: int = None, user=Depends(get_current_company)
     sb = get_client()
     company_id = _company_id_for_user(user["user_id"])
     rows = retention.eligible(sb, older_than_days=older_than_days, company_id=company_id)
-    return {"count": len(rows), "candidates": [{"id": r["id"], "name": r["name"], "stage": r["stage"],
-            "last_activity": r.get("last_contact") or r.get("created_at")} for r in rows]}
+    return {
+        "count": len(rows),
+        "candidates": [
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "stage": r["stage"],
+                "last_activity": r.get("last_contact") or r.get("created_at"),
+            }
+            for r in rows
+        ],
+    }
 
 
 @router.post("/gdpr/purge", summary="Delete candidates past the retention window (CV + cascade)")
-def gdpr_purge(older_than_days: int = None, dry_run: bool = True, user=Depends(get_current_company)):
+def gdpr_purge(
+    older_than_days: int = None, dry_run: bool = True, user=Depends(get_current_company)
+):
     sb = get_client()
     company_id = _company_id_for_user(user["user_id"])
     rows = retention.eligible(sb, older_than_days=older_than_days, company_id=company_id)
     if dry_run:
-        return {"dry_run": True, "eligible": len(rows),
-                "candidates": [{"id": r["id"], "name": r["name"]} for r in rows]}
+        return {
+            "dry_run": True,
+            "eligible": len(rows),
+            "candidates": [{"id": r["id"], "name": r["name"]} for r in rows],
+        }
     deleted = retention.purge(sb, rows)
     return {"dry_run": False, "deleted": deleted}
 
 
-@router.post("/candidates/{candidate_id}/snooze", summary="Snooze ghost alert by touching last_contact")
+@router.post(
+    "/candidates/{candidate_id}/snooze", summary="Snooze ghost alert by touching last_contact"
+)
 def snooze_candidate(candidate_id: str, user=Depends(get_current_company)):
     sb = get_client()
     now = datetime.now(timezone.utc).isoformat()

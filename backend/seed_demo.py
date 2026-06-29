@@ -11,17 +11,18 @@ Run from the backend/ directory:
 Idempotent: it deletes the demo company's existing jobs (and their candidates,
 via cascade) before re-seeding.
 """
+
 import os
-import uuid
 import random
 import textwrap
-from io import BytesIO
+import uuid
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 
 from dotenv import dotenv_values
-from supabase import create_client
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
+from supabase import create_client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 env = dotenv_values(os.path.join(HERE, ".env"))
@@ -47,11 +48,13 @@ def resolve_demo_user_id():
                 return u.id
     except Exception as e:
         print("  list_users failed, will try create:", e)
-    created = sb.auth.admin.create_user({
-        "email": DEMO_EMAIL,
-        "password": DEMO_PASSWORD,
-        "email_confirm": True,
-    })
+    created = sb.auth.admin.create_user(
+        {
+            "email": DEMO_EMAIL,
+            "password": DEMO_PASSWORD,
+            "email_confirm": True,
+        }
+    )
     return created.user.id
 
 
@@ -61,7 +64,9 @@ def ensure_company(user_id):
         cid = row.data[0]["id"]
         sb.table("companies").update({"name": "Criterio (Demo)"}).eq("id", cid).execute()
         return cid
-    created = sb.table("companies").insert({"user_id": user_id, "name": "Criterio (Demo)"}).execute()
+    created = (
+        sb.table("companies").insert({"user_id": user_id, "name": "Criterio (Demo)"}).execute()
+    )
     return created.data[0]["id"]
 
 
@@ -71,29 +76,42 @@ def make_cv_pdf(name, role, summary, skills, experience):
     width, height = letter
     x, y = 72, height - 72
 
-    c.setFont("Helvetica-Bold", 22); c.drawString(x, y, name); y -= 26
-    c.setFont("Helvetica", 12); c.setFillColorRGB(0.15, 0.39, 0.92)
-    c.drawString(x, y, role); c.setFillColorRGB(0, 0, 0); y -= 32
+    c.setFont("Helvetica-Bold", 22)
+    c.drawString(x, y, name)
+    y -= 26
+    c.setFont("Helvetica", 12)
+    c.setFillColorRGB(0.15, 0.39, 0.92)
+    c.drawString(x, y, role)
+    c.setFillColorRGB(0, 0, 0)
+    y -= 32
 
     def heading(t):
         nonlocal y
-        c.setFont("Helvetica-Bold", 13); c.drawString(x, y, t); y -= 18
+        c.setFont("Helvetica-Bold", 13)
+        c.drawString(x, y, t)
+        y -= 18
 
     def body(t):
         nonlocal y
         c.setFont("Helvetica", 10.5)
         for line in textwrap.wrap(t, 92):
-            c.drawString(x, y, line); y -= 14
+            c.drawString(x, y, line)
+            y -= 14
         y -= 6
 
-    heading("Summary"); body(summary)
+    heading("Summary")
+    body(summary)
     heading("Experience")
     for e in experience:
-        c.setFont("Helvetica-Bold", 10.5); c.drawString(x, y, e["title"]); y -= 14
+        c.setFont("Helvetica-Bold", 10.5)
+        c.drawString(x, y, e["title"])
+        y -= 14
         body(e["detail"])
-    heading("Skills"); body(", ".join(skills))
+    heading("Skills")
+    body(", ".join(skills))
 
-    c.showPage(); c.save()
+    c.showPage()
+    c.save()
     return buf.getvalue()
 
 
@@ -152,33 +170,104 @@ JOBS = [
     },
 ]
 
-FIRST = ["Ada", "Marcus", "Priya", "Diego", "Grace", "Liam", "Sofia", "Noah", "Mei",
-         "Omar", "Hannah", "Ethan", "Zara", "Lucas", "Aisha", "Tom", "Nina", "Carlos"]
-LAST = ["Lovelace", "Chen", "Patel", "Rivera", "Hopper", "Murphy", "Garcia", "Kim",
-        "Tanaka", "Hassan", "Okafor", "Schmidt", "Ali", "Novak", "Bauer", "Singh"]
+FIRST = [
+    "Ada",
+    "Marcus",
+    "Priya",
+    "Diego",
+    "Grace",
+    "Liam",
+    "Sofia",
+    "Noah",
+    "Mei",
+    "Omar",
+    "Hannah",
+    "Ethan",
+    "Zara",
+    "Lucas",
+    "Aisha",
+    "Tom",
+    "Nina",
+    "Carlos",
+]
+LAST = [
+    "Lovelace",
+    "Chen",
+    "Patel",
+    "Rivera",
+    "Hopper",
+    "Murphy",
+    "Garcia",
+    "Kim",
+    "Tanaka",
+    "Hassan",
+    "Okafor",
+    "Schmidt",
+    "Ali",
+    "Novak",
+    "Bauer",
+    "Singh",
+]
 
-STAGE_PLAN = ["applied", "applied", "applied", "screen", "screen", "interview",
-              "final", "offer", "rejected"]
+STAGE_PLAN = [
+    "applied",
+    "applied",
+    "applied",
+    "screen",
+    "screen",
+    "interview",
+    "final",
+    "offer",
+    "rejected",
+]
 
 SKILLS = {
-    "Senior Full-Stack Engineer": ["Python", "FastAPI", "React", "TypeScript", "PostgreSQL", "Docker", "AWS"],
-    "Product Designer": ["Figma", "Design Systems", "Prototyping", "User Research", "Accessibility", "HTML/CSS"],
-    "Account Executive": ["Outbound", "Discovery", "Demos", "Salesforce", "Negotiation", "Forecasting"],
+    "Senior Full-Stack Engineer": [
+        "Python",
+        "FastAPI",
+        "React",
+        "TypeScript",
+        "PostgreSQL",
+        "Docker",
+        "AWS",
+    ],
+    "Product Designer": [
+        "Figma",
+        "Design Systems",
+        "Prototyping",
+        "User Research",
+        "Accessibility",
+        "HTML/CSS",
+    ],
+    "Account Executive": [
+        "Outbound",
+        "Discovery",
+        "Demos",
+        "Salesforce",
+        "Negotiation",
+        "Forecasting",
+    ],
 }
 
 
 def cover_note(name, role):
-    return (f"Hi — I'm excited about the {role} role at Criterio. I've spent the last few "
-            f"years doing exactly this kind of work and I love your mission of never ghosting "
-            f"a candidate. Would love to chat. — {name.split()[0]}")
+    return (
+        f"Hi — I'm excited about the {role} role at Criterio. I've spent the last few "
+        f"years doing exactly this kind of work and I love your mission of never ghosting "
+        f"a candidate. Would love to chat. — {name.split()[0]}"
+    )
 
 
 def experience_for(role):
     return [
-        {"title": f"Senior {role} — Acme Corp (2021–present)",
-         "detail": "Led key initiatives, shipped customer-facing features, and mentored juniors."},
-        {"title": f"{role} — Globex (2018–2021)",
-         "detail": "Owned a core product area end-to-end and improved key metrics quarter over quarter."},
+        {
+            "title": f"Senior {role} — Acme Corp (2021–present)",
+            "detail": "Led key initiatives, shipped customer-facing features, and mentored juniors.",
+        },
+        {
+            "title": f"{role} — Globex (2018–2021)",
+            "detail": "Owned a core product area end-to-end and improved key metrics quarter over quarter.",
+        },
     ]
 
 
@@ -199,12 +288,19 @@ def main():
 
     total_candidates = 0
     for spec in JOBS:
-        job = sb.table("jobs").insert({
-            "company_id": company_id,
-            "title": spec["title"],
-            "description": spec["description"],
-            "status": "open",
-        }).execute().data[0]
+        job = (
+            sb.table("jobs")
+            .insert(
+                {
+                    "company_id": company_id,
+                    "title": spec["title"],
+                    "description": spec["description"],
+                    "status": "open",
+                }
+            )
+            .execute()
+            .data[0]
+        )
         job_id = job["id"]
         role = spec["role"]
         print(f"\nJob: {spec['title']}  ({job_id})")
@@ -215,30 +311,35 @@ def main():
             while True:
                 name = f"{random.choice(FIRST)} {random.choice(LAST)}"
                 if name not in used:
-                    used.add(name); break
+                    used.add(name)
+                    break
             email = name.lower().replace(" ", ".") + "@example.com"
             stage = STAGE_PLAN[i % len(STAGE_PLAN)]
             score = random.randint(34, 95)
             created_days = random.randint(2, 28)
             # Some candidates haven't been contacted in 8+ days -> ghost alerts
             last_contact_days = random.choice([1, 2, 3, 9, 12, 14])
-            summary = (f"{role} with {random.randint(4, 9)} years of experience shipping "
-                       f"high-quality work. Known for ownership, clear communication, and care "
-                       f"for the end user.")
+            summary = (
+                f"{role} with {random.randint(4, 9)} years of experience shipping "
+                f"high-quality work. Known for ownership, clear communication, and care "
+                f"for the end user."
+            )
             pdf = make_cv_pdf(name, role, summary, SKILLS[role], experience_for(role))
             cv_url = upload_cv(job_id, pdf)
 
-            sb.table("candidates").insert({
-                "job_id": job_id,
-                "name": name,
-                "email": email,
-                "cv_url": cv_url,
-                "cover_note": cover_note(name, role),
-                "ai_score": score,
-                "stage": stage,
-                "created_at": iso(created_days),
-                "last_contact": iso(last_contact_days),
-            }).execute()
+            sb.table("candidates").insert(
+                {
+                    "job_id": job_id,
+                    "name": name,
+                    "email": email,
+                    "cv_url": cv_url,
+                    "cover_note": cover_note(name, role),
+                    "ai_score": score,
+                    "stage": stage,
+                    "created_at": iso(created_days),
+                    "last_contact": iso(last_contact_days),
+                }
+            ).execute()
             total_candidates += 1
             print(f"  + {name:22} {stage:10} score={score}")
 

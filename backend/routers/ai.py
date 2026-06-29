@@ -3,21 +3,28 @@ AI insight routes (LLM-powered, no training required).
   GET  /api/ai/summary/{candidate_id}  — summarise a CV vs the job description
   POST /api/ai/compare                 — side-by-side compare of 2-3 candidates
 """
+
+from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from typing import List
-from services.supabase_client import get_client
+
+from services.ai_scorer import compare_candidates, summarize_cv
 from services.auth_service import get_current_company
 from services.cv_extractor import extract_text_from_cv
-from services.ai_scorer import summarize_cv, compare_candidates
+from services.supabase_client import get_client
 
 router = APIRouter()
 
 
 def _candidate_with_jd(sb, candidate_id: str):
-    row = (sb.table("candidates")
-           .select("id, name, cv_url, ai_score, jobs(title, description)")
-           .eq("id", candidate_id).limit(1).execute())
+    row = (
+        sb.table("candidates")
+        .select("id, name, cv_url, ai_score, jobs(title, description)")
+        .eq("id", candidate_id)
+        .limit(1)
+        .execute()
+    )
     if not row.data:
         raise HTTPException(status_code=404, detail="Candidate not found")
     return row.data[0]

@@ -4,20 +4,39 @@ Feature engineering for the hire-likelihood model.
 Features are intentionally simple and computable from data we already store,
 so the same builder works for both offline training and online prediction.
 """
-from typing import Optional, List
+
+from typing import List, Optional
+
 import numpy as np
+
 from services import embeddings as emb
 from services.cv_parser import parse_cv
 
 # Order matters — training and prediction must use the same layout.
 FEATURE_NAMES: List[str] = [
-    "ai_score", "match_pct", "has_cv", "cover_note_len",
-    "years_experience", "seniority_rank", "skill_count",
+    "ai_score",
+    "match_pct",
+    "has_cv",
+    "cover_note_len",
+    "years_experience",
+    "seniority_rank",
+    "skill_count",
 ]
 
 SENIORITY_RANK = {
-    None: 0, "Intern": 1, "Junior": 2, "Mid": 3, "Senior": 4, "Staff": 5,
-    "Lead": 5, "Principal": 6, "Manager": 6, "Head": 7, "Director": 7, "VP": 8, "C-level": 9,
+    None: 0,
+    "Intern": 1,
+    "Junior": 2,
+    "Mid": 3,
+    "Senior": 4,
+    "Staff": 5,
+    "Lead": 5,
+    "Principal": 6,
+    "Manager": 6,
+    "Head": 7,
+    "Director": 7,
+    "VP": 8,
+    "C-level": 9,
 }
 
 # Binary label definition: did the candidate reach a positive terminal outcome?

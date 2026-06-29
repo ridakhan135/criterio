@@ -4,9 +4,13 @@ import { Component } from 'react'
 export default class ErrorBoundary extends Component {
   state = { error: null }
 
-  static getDerivedStateFromError(error) { return { error } }
+  static getDerivedStateFromError(error) {
+    return { error }
+  }
 
-  componentDidCatch(error, info) { console.error('UI error boundary caught:', error, info) }
+  componentDidCatch(error, info) {
+    console.error('UI error boundary caught:', error, info)
+  }
 
   render() {
     if (this.state.error) {
@@ -17,9 +21,21 @@ export default class ErrorBoundary extends Component {
             An unexpected error occurred while rendering this page. Reloading usually fixes it.
           </p>
           <div className="flex gap-2">
-            <button onClick={() => window.location.reload()} className="btn-primary px-4 py-2 text-sm">Reload</button>
-            <button onClick={() => { this.setState({ error: null }); window.location.href = '/jobs' }}
-              className="btn-secondary px-4 py-2 text-sm">Back to jobs</button>
+            <button
+              onClick={() => window.location.reload()}
+              className="btn-primary px-4 py-2 text-sm"
+            >
+              Reload
+            </button>
+            <button
+              onClick={() => {
+                this.setState({ error: null })
+                window.location.href = '/jobs'
+              }}
+              className="btn-secondary px-4 py-2 text-sm"
+            >
+              Back to jobs
+            </button>
           </div>
         </div>
       )

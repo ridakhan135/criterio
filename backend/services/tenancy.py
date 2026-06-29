@@ -6,7 +6,9 @@ So tenant isolation must be enforced in application code: every authenticated
 endpoint that takes a job_id / candidate_id / slot_id must confirm the resource
 belongs to the caller's company before reading or mutating it.
 """
+
 from fastapi import HTTPException
+
 from services.supabase_client import get_client
 
 

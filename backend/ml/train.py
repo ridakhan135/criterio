@@ -12,21 +12,22 @@ entirely once you have enough). The artifact records how much of each was used.
 Run from the backend/ directory:
     ./venv/bin/python -m ml.train
 """
-import os
+
 import json
+import os
 from datetime import datetime, timezone
 
-import numpy as np
 import joblib
-from sklearn.pipeline import Pipeline
+import numpy as np
 from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, roc_auc_score
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import roc_auc_score, accuracy_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
-from services.supabase_client import get_client
 from ml.features import FEATURE_NAMES, candidate_features, label_for
+from services.supabase_client import get_client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(HERE, "model.joblib")
@@ -35,11 +36,12 @@ METRICS_PATH = os.path.join(HERE, "metrics.json")
 # Ensure env is loaded when run as a standalone CLI (the app already loads it).
 if "SUPABASE_URL" not in os.environ:
     from dotenv import load_dotenv
+
     load_dotenv(os.path.join(os.path.dirname(HERE), ".env"))
 
 # Enough real labels to skip synthetic augmentation entirely.
 MIN_REAL_PER_CLASS = 40
-TARGET_TOTAL = 400          # top up to this many rows with synthetic data
+TARGET_TOTAL = 400  # top up to this many rows with synthetic data
 
 
 def load_real_dataset():
@@ -49,9 +51,13 @@ def load_real_dataset():
     jobs = sb.table("jobs").select("id, embedding").execute().data
     job_emb = {j["id"]: j.get("embedding") for j in jobs}
 
-    rows = (sb.table("candidates")
-            .select("id, job_id, ai_score, cv_url, cover_note, stage, embedding")
-            .in_("stage", ["offer", "rejected"]).execute().data)
+    rows = (
+        sb.table("candidates")
+        .select("id, job_id, ai_score, cv_url, cover_note, stage, embedding")
+        .in_("stage", ["offer", "rejected"])
+        .execute()
+        .data
+    )
 
     X, y = [], []
     for c in rows:
@@ -69,14 +75,22 @@ def make_synthetic(n: int, seed: int = 0):
     Columns must match ml.features.FEATURE_NAMES order."""
     rng = np.random.default_rng(seed)
     ai = rng.normal(60, 18, n).clip(0, 100)
-    match = (0.7 * ai + 0.3 * rng.normal(60, 18, n)).clip(0, 100)   # correlated w/ ai
+    match = (0.7 * ai + 0.3 * rng.normal(60, 18, n)).clip(0, 100)  # correlated w/ ai
     has_cv = rng.binomial(1, 0.9, n).astype(float)
     note_len = rng.gamma(2.0, 120, n)
     years = rng.gamma(2.0, 2.5, n).clip(0, 25)
     seniority = (years / 3 + rng.normal(0, 1, n)).clip(0, 9).round()  # correlated w/ years
     skill_count = rng.poisson(6, n).astype(float)
-    z = (-8.0 + 0.05 * ai + 0.035 * match + 0.8 * has_cv + 0.0007 * note_len
-         + 0.12 * years + 0.15 * seniority + 0.05 * skill_count)
+    z = (
+        -8.0
+        + 0.05 * ai
+        + 0.035 * match
+        + 0.8 * has_cv
+        + 0.0007 * note_len
+        + 0.12 * years
+        + 0.15 * seniority
+        + 0.05 * skill_count
+    )
     p = 1.0 / (1.0 + np.exp(-z))
     y = rng.binomial(1, p)
     X = np.column_stack([ai, match, has_cv, note_len, years, seniority, skill_count]).astype(float)
@@ -103,11 +117,13 @@ def main():
         else:
             X, y = X_syn, y_syn
 
-    pipe = Pipeline([
-        ("impute", SimpleImputer(strategy="median")),
-        ("scale", StandardScaler()),
-        ("clf", LogisticRegression(max_iter=1000, class_weight="balanced")),
-    ])
+    pipe = Pipeline(
+        [
+            ("impute", SimpleImputer(strategy="median")),
+            ("scale", StandardScaler()),
+            ("clf", LogisticRegression(max_iter=1000, class_weight="balanced")),
+        ]
+    )
 
     # Hold-out evaluation
     Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)

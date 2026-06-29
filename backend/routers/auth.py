@@ -2,10 +2,13 @@
 Company auth routes — signup and login via Supabase Auth.
 All routes under /api/company/auth/*
 """
+
 import os
+
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, EmailStr
-from services.supabase_client import get_client, get_auth_client
+
+from services.supabase_client import get_auth_client, get_client
 
 router = APIRouter()
 
@@ -60,13 +63,13 @@ def company_login(body: AuthCredentials, response: Response):
             key=COOKIE_NAME,
             value=token,
             httponly=True,
-            secure=is_prod,     # HTTPS only in production; False in local dev
+            secure=is_prod,  # HTTPS only in production; False in local dev
             samesite="lax",
             max_age=COOKIE_MAX_AGE,
         )
 
         return {
-            "access_token": token,   # still returned so frontend can store user_id etc.
+            "access_token": token,  # still returned so frontend can store user_id etc.
             "user_id": res.user.id,
             "email": res.user.email,
         }
@@ -90,7 +93,7 @@ class MagicLinkRequest(BaseModel):
 @router.post("/auth/magic-link", summary="Send candidate magic link")
 def send_magic_link(body: MagicLinkRequest):
     """Passwordless login for candidates — sends a magic link to check status."""
-    sb = get_auth_client()   # isolated client — never poison the shared service singleton
+    sb = get_auth_client()  # isolated client — never poison the shared service singleton
     try:
         sb.auth.sign_in_with_otp({"email": body.email})
         return {"message": "Magic link sent — check your email"}

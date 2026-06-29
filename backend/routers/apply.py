@@ -2,16 +2,19 @@
 Public routes — no auth required.
 POST /apply/:job_id  — submit application + upload CV
 """
+
 import os
 import re
 import uuid
 from html import escape
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+
 from services.supabase_client import get_client
 
 router = APIRouter()
 
-MAX_CV_BYTES = 5 * 1024 * 1024   # 5 MB
+MAX_CV_BYTES = 5 * 1024 * 1024  # 5 MB
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -72,14 +75,20 @@ async def apply(
     cv_url = sb.storage.from_("cvs").get_public_url(path)
 
     # Save candidate record
-    candidate = sb.table("candidates").insert({
-        "job_id": job_id,
-        "name": name,
-        "email": email,
-        "cover_note": cover_note or None,
-        "cv_url": cv_url,
-        "stage": "applied",
-    }).execute()
+    candidate = (
+        sb.table("candidates")
+        .insert(
+            {
+                "job_id": job_id,
+                "name": name,
+                "email": email,
+                "cover_note": cover_note or None,
+                "cv_url": cv_url,
+                "stage": "applied",
+            }
+        )
+        .execute()
+    )
 
     candidate_id = candidate.data[0]["id"]
     duplicate = None
@@ -87,12 +96,15 @@ async def apply(
     # Best-effort: embed the CV for semantic matching + duplicate detection.
     # Never block the application (e.g. if the pgvector migration isn't run yet).
     try:
-        from services.cv_extractor import extract_text_from_bytes
         from services import embeddings as emb
+        from services.cv_extractor import extract_text_from_bytes
+
         cv_text = extract_text_from_bytes(data) or f"{name}\n{cover_note or ''}"
         vec = emb.embed_text(cv_text)
         if vec:
-            sb.table("candidates").update({"embedding": emb.to_pgvector(vec)}).eq("id", candidate_id).execute()
+            sb.table("candidates").update({"embedding": emb.to_pgvector(vec)}).eq(
+                "id", candidate_id
+            ).execute()
             duplicate = _flag_duplicate(sb, candidate_id, vec, job_row, email)
     except Exception:
         pass
@@ -102,6 +114,7 @@ async def apply(
     try:
         from services.cv_extractor import extract_text_from_bytes
         from services.cv_parser import parse_text
+
         parsed = parse_text(extract_text_from_bytes(data) or "")
         sb.table("candidates").update({"parsed": parsed}).eq("id", candidate_id).execute()
     except Exception:
@@ -125,12 +138,23 @@ def _flag_duplicate(sb, candidate_id: str, vec, job_row: dict, email: str):
     company = sb.table("jobs").select("company_id").eq("id", job_row["id"]).limit(1).execute().data
     if not company:
         return None
-    job_ids = [j["id"] for j in
-               sb.table("jobs").select("id").eq("company_id", company[0]["company_id"]).execute().data]
+    job_ids = [
+        j["id"]
+        for j in sb.table("jobs")
+        .select("id")
+        .eq("company_id", company[0]["company_id"])
+        .execute()
+        .data
+    ]
 
-    existing = (sb.table("candidates")
-                .select("id, name, email, job_id, embedding")
-                .in_("job_id", job_ids).neq("id", candidate_id).execute().data)
+    existing = (
+        sb.table("candidates")
+        .select("id, name, email, job_id, embedding")
+        .in_("job_id", job_ids)
+        .neq("id", candidate_id)
+        .execute()
+        .data
+    )
 
     best = None
     for e in existing:
@@ -158,7 +182,7 @@ def _flag_duplicate(sb, candidate_id: str, vec, job_row: dict, email: str):
     try:
         sb.table("notes").insert(payload).execute()
     except Exception:
-        payload.pop("hidden", None)   # `hidden` column not migrated yet
+        payload.pop("hidden", None)  # `hidden` column not migrated yet
         try:
             sb.table("notes").insert(payload).execute()
         except Exception:
@@ -169,6 +193,7 @@ def _flag_duplicate(sb, candidate_id: str, vec, job_row: dict, email: str):
 def _send_confirmation(email: str, name: str, job_title: str):
     """Fire-and-forget confirmation email. Never blocks the application."""
     from services.mailer import send_email
+
     # Escape user-supplied values so a name/title can't inject HTML into the email
     safe_name = escape(name)
     safe_title = escape(job_title)

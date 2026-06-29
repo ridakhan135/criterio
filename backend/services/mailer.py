@@ -11,6 +11,7 @@ Config (backend/.env):
                      Defaults to the Resend sandbox "onboarding@resend.dev", which
                      only delivers to your own Resend signup address.
 """
+
 import base64
 import logging
 import os
@@ -56,15 +57,21 @@ def send_email(
     if not text and not html:
         payload["text"] = ""
     if ics:
-        payload["attachments"] = [{
-            "filename": ics_filename,
-            "content": base64.b64encode(ics.encode()).decode(),
-        }]
+        payload["attachments"] = [
+            {
+                "filename": ics_filename,
+                "content": base64.b64encode(ics.encode()).decode(),
+            }
+        ]
 
     try:
-        r = httpx.post(RESEND_URL, headers={"Authorization": f"Bearer {key}"}, json=payload, timeout=10)
+        r = httpx.post(
+            RESEND_URL, headers={"Authorization": f"Bearer {key}"}, json=payload, timeout=10
+        )
         if r.status_code >= 300:
-            logger.warning("[mailer] Resend rejected (%s) to=%s: %s", r.status_code, to, r.text[:300])
+            logger.warning(
+                "[mailer] Resend rejected (%s) to=%s: %s", r.status_code, to, r.text[:300]
+            )
             return False
         return True
     except Exception as exc:
